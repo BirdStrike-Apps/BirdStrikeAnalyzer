@@ -2,13 +2,19 @@ using Supabase;
 
 namespace BirdStrikeAnalyzer.Model;
 
-/// <summary>Supabase-backed data access. The client is initialized only when a database operation is requested.</summary>
+/// <summary>
+/// Supabase-backed data access. This service is registered as a singleton so the same client,
+/// current user, and refreshed auth session are shared by every page for the app lifetime.
+/// </summary>
 public sealed class Database : IDatabase
 {
     private readonly SemaphoreSlim _initializationLock = new(1, 1);
     private Client? _client;
 
     public bool IsAuthenticated => _client?.Auth.CurrentSession is not null;
+    public string? AuthenticatedRole =>
+        _client?.Auth.CurrentUser?.AppMetadata is { } metadata &&
+        metadata.TryGetValue("role", out var role) ? role?.ToString() : null;
 
     public async Task<IReadOnlyList<BirdStrikeSubmission>> GetBirdStrikeSubmissionsAsync(CancellationToken cancellationToken = default)
     {
@@ -85,6 +91,13 @@ public async Task UpdateBuildingDoorAsync(
     {
         var client = await GetClientAsync(cancellationToken);
         await client.Auth.SignIn(email, password);
+    }
+
+    public async Task SignOutAsync(CancellationToken cancellationToken = default)
+    {
+        if (_client is null) return;
+        cancellationToken.ThrowIfCancellationRequested();
+        await _client.Auth.SignOut();
     }
 
     private async Task<Client> GetClientAsync(CancellationToken cancellationToken)

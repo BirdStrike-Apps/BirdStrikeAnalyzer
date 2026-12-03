@@ -5,10 +5,18 @@ namespace BirdStrikeAnalyzer.Model;
 /// <summary>Business rules and application operations. UI pages depend on this class, not on Supabase.</summary>
 public sealed class BusinessLogic(IDatabase database)
 {
-    public bool IsAuthenticated => database.IsAuthenticated;
+    public bool IsAnalyzerAuthenticated => database.IsAuthenticated &&
+        string.Equals(database.AuthenticatedRole, "analyst", StringComparison.Ordinal);
+    public bool IsAuthenticated => IsAnalyzerAuthenticated;
 
-    public Task SignInAsync(string email, string password, CancellationToken cancellationToken = default) =>
-        database.SignInAsync(email, password, cancellationToken);
+    public async Task SignInAsync(string email, string password, CancellationToken cancellationToken = default)
+    {
+        await database.SignInAsync(email, password, cancellationToken);
+        if (IsAnalyzerAuthenticated) return;
+
+        await database.SignOutAsync(cancellationToken);
+        throw new UnauthorizedAccessException("This account does not have analyzer access.");
+    }
 
     public async Task<IReadOnlyList<BirdStrikeSubmission>> GetBirdStrikeSubmissionsAsync(
         DateTime? start, DateTime? end, string? reporterId, string? notes,

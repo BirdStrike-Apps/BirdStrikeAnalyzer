@@ -22,28 +22,15 @@ public partial class BirdStrikesPage : ContentPage
         EndTime.Time = new TimeSpan(23, 59, 59);
     }
 
-    private async void OnSignInClicked(object? sender, EventArgs e)
+    protected override async void OnAppearing()
     {
-        var email = EmailInput.Text?.Trim();
-        var password = PasswordInput.Text;
-        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrEmpty(password))
-        {
-            await DisplayAlertAsync("Sign in required", "Enter your email and password.", "OK");
-            return;
-        }
-
-        try
-        {
-            await _businessLogic.SignInAsync(email, password);
-            SignInPanel.IsVisible = false;
-            ReportsPanel.IsVisible = true;
-            RefreshButton.IsVisible = true;
-            FilterButton.IsVisible = true;
+        base.OnAppearing();
+        if (_businessLogic.IsAnalyzerAuthenticated && Reports.Count == 0)
             await LoadReportsAsync();
-        }
-        catch (Exception ex)
+        else if (!_businessLogic.IsAnalyzerAuthenticated)
         {
-            await DisplayAlertAsync("Unable to sign in", ex.Message, "OK");
+            StatusMessage = "Analyzer login is required to load reports.";
+            OnPropertyChanged(nameof(StatusMessage));
         }
     }
 
