@@ -15,6 +15,7 @@ public static class MauiProgram
             fonts.AddFont("OpenSans-Semibold.ttf", "OpenSansSemibold");
         });
 
+        // Keep one Supabase client and auth session shared by the login page and every data page.
         builder.Services.AddSingleton<IDatabase, Database>();
         builder.Services.AddSingleton<BusinessLogic>();
         builder.Services.AddSingleton<AppShell>();

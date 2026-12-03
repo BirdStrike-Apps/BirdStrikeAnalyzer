@@ -2,7 +2,10 @@ using Supabase;
 
 namespace BirdStrikeAnalyzer.Model;
 
-/// <summary>Supabase-backed data access. The client is initialized only when a database operation is requested.</summary>
+/// <summary>
+/// Supabase-backed data access. This service is registered as a singleton so the same client,
+/// current user, and refreshed auth session are shared by every page for the app lifetime.
+/// </summary>
 public sealed class Database : IDatabase
 {
     private readonly SemaphoreSlim _initializationLock = new(1, 1);

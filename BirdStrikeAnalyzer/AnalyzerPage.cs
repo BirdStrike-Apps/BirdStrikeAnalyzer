@@ -114,19 +114,11 @@ public sealed class AnalyzerPage : ContentPage
             VerticalOptions = LayoutOptions.Center
         };
         refreshButton.Clicked += async (_, _) => await LoadAsync();
-        var signInButton = new Button
-        {
-            Text = "Sign in",
-            FontSize = 14,
-            Padding = new Thickness(18, 8),
-            VerticalOptions = LayoutOptions.Center
-        };
-        signInButton.Clicked += async (_, _) => await Shell.Current.GoToAsync("//birdstrikes");
         var headerActions = new HorizontalStackLayout
         {
             Spacing = 8,
             VerticalOptions = LayoutOptions.Center,
-            Children = { _dataStatus, signInButton, refreshButton }
+            Children = { _dataStatus, refreshButton }
         };
         Grid.SetColumn(headerActions, 1);
         header.Children.Add(headerActions);
@@ -275,14 +267,14 @@ public sealed class AnalyzerPage : ContentPage
 
     private async Task LoadAsync()
     {
-        if (!_businessLogic.IsAuthenticated)
+        if (!_businessLogic.IsAnalyzerAuthenticated)
         {
             _reports.Clear();
             _pendingReports.Clear();
             RenderTable();
             RenderChart();
             RenderTodoList();
-            _dataStatus.Text = "Sign in through Bird Strikes to load reports.";
+            _dataStatus.Text = "Analyzer login is required to load reports.";
             return;
         }
 

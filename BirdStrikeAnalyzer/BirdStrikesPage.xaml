@@ -8,21 +8,11 @@
     <Grid ColumnDefinitions="*,300" RowDefinitions="Auto,*">
         <Grid Grid.ColumnSpan="2" Padding="20,14" ColumnDefinitions="48,*,Auto,Auto" ColumnSpacing="8" BackgroundColor="Transparent">
             <Label Grid.Column="1" Text="Bird Strike Reports" HorizontalTextAlignment="Center" VerticalOptions="Center" FontAttributes="Bold" FontSize="22" />
-            <Button x:Name="RefreshButton" Grid.Column="2" Text="Refresh" Clicked="OnRefreshClicked" IsVisible="False" BackgroundColor="White" TextColor="#101820" CornerRadius="2" Padding="12,8" FontSize="16" MinimumHeightRequest="44" />
-            <Button x:Name="FilterButton" Grid.Column="3" Text="Filter" Clicked="OnFilterClicked" IsVisible="False" BackgroundColor="White" TextColor="#101820" CornerRadius="2" Padding="18,8" FontSize="16" MinimumHeightRequest="44" />
+            <Button x:Name="RefreshButton" Grid.Column="2" Text="Refresh" Clicked="OnRefreshClicked" BackgroundColor="White" TextColor="#101820" CornerRadius="2" Padding="12,8" FontSize="16" MinimumHeightRequest="44" />
+            <Button x:Name="FilterButton" Grid.Column="3" Text="Filter" Clicked="OnFilterClicked" BackgroundColor="White" TextColor="#101820" CornerRadius="2" Padding="18,8" FontSize="16" MinimumHeightRequest="44" />
         </Grid>
 
-        <Border Grid.Row="1" Grid.ColumnSpan="2" Style="{StaticResource Card}" Margin="24" Padding="24" VerticalOptions="Center" HorizontalOptions="Center">
-            <VerticalStackLayout x:Name="SignInPanel" Spacing="12" WidthRequest="340">
-                <Label Text="Sign in to view reports" FontSize="22" FontAttributes="Bold" />
-                <Label Text="Use an authorized BirdStrikeDB account." TextColor="#64748B" />
-                <Entry x:Name="EmailInput" Placeholder="Email" Keyboard="Email" />
-                <Entry x:Name="PasswordInput" Placeholder="Password" IsPassword="True" />
-                <Button Text="Sign in" Clicked="OnSignInClicked" FontSize="16" Padding="12" />
-            </VerticalStackLayout>
-        </Border>
-
-        <Grid x:Name="ReportsPanel" Grid.Row="1" Grid.ColumnSpan="2" Padding="20" RowDefinitions="Auto,Auto,*" RowSpacing="12" IsVisible="False">
+        <Grid x:Name="ReportsPanel" Grid.Row="1" Grid.ColumnSpan="2" Padding="20" RowDefinitions="Auto,Auto,*" RowSpacing="12">
             <Label Text="{Binding StatusMessage}" TextColor="#64748B" FontSize="13" />
             <Border Grid.Row="1" Style="{StaticResource Card}" Padding="12,9">
                 <Grid ColumnDefinitions="*,130,130,110">

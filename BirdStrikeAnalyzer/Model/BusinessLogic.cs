@@ -5,9 +5,9 @@ namespace BirdStrikeAnalyzer.Model;
 /// <summary>Business rules and application operations. UI pages depend on this class, not on Supabase.</summary>
 public sealed class BusinessLogic(IDatabase database)
 {
-    public bool IsAuthenticated => database.IsAuthenticated;
     public bool IsAnalyzerAuthenticated => database.IsAuthenticated &&
         string.Equals(database.AuthenticatedRole, "analyst", StringComparison.Ordinal);
+    public bool IsAuthenticated => IsAnalyzerAuthenticated;
 
     public async Task SignInAsync(string email, string password, CancellationToken cancellationToken = default)
     {
