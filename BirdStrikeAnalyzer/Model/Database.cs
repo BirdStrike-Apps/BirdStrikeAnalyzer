@@ -9,6 +9,9 @@ public sealed class Database : IDatabase
     private Client? _client;
 
     public bool IsAuthenticated => _client?.Auth.CurrentSession is not null;
+    public string? AuthenticatedRole =>
+        _client?.Auth.CurrentUser?.AppMetadata is { } metadata &&
+        metadata.TryGetValue("role", out var role) ? role?.ToString() : null;
 
     public async Task<IReadOnlyList<BirdStrikeSubmission>> GetBirdStrikeSubmissionsAsync(CancellationToken cancellationToken = default)
     {
@@ -85,6 +88,13 @@ public async Task UpdateBuildingDoorAsync(
     {
         var client = await GetClientAsync(cancellationToken);
         await client.Auth.SignIn(email, password);
+    }
+
+    public async Task SignOutAsync(CancellationToken cancellationToken = default)
+    {
+        if (_client is null) return;
+        cancellationToken.ThrowIfCancellationRequested();
+        await _client.Auth.SignOut();
     }
 
     private async Task<Client> GetClientAsync(CancellationToken cancellationToken)

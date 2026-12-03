@@ -20,6 +20,24 @@ public partial class BirdStrikesPage : ContentPage
         EndDate.Date = DateTime.Today;
         StartTime.Time = TimeSpan.Zero;
         EndTime.Time = new TimeSpan(23, 59, 59);
+        SetAuthenticatedView(_businessLogic.IsAnalyzerAuthenticated);
+    }
+
+    protected override async void OnAppearing()
+    {
+        base.OnAppearing();
+        var authorized = _businessLogic.IsAnalyzerAuthenticated;
+        SetAuthenticatedView(authorized);
+        if (authorized && Reports.Count == 0)
+            await LoadReportsAsync();
+    }
+
+    private void SetAuthenticatedView(bool authorized)
+    {
+        SignInPanel.IsVisible = !authorized;
+        ReportsPanel.IsVisible = authorized;
+        RefreshButton.IsVisible = authorized;
+        FilterButton.IsVisible = authorized;
     }
 
     private async void OnSignInClicked(object? sender, EventArgs e)
@@ -35,11 +53,12 @@ public partial class BirdStrikesPage : ContentPage
         try
         {
             await _businessLogic.SignInAsync(email, password);
-            SignInPanel.IsVisible = false;
-            ReportsPanel.IsVisible = true;
-            RefreshButton.IsVisible = true;
-            FilterButton.IsVisible = true;
+            SetAuthenticatedView(_businessLogic.IsAnalyzerAuthenticated);
             await LoadReportsAsync();
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            await DisplayAlertAsync("Analyzer access required", ex.Message, "OK");
         }
         catch (Exception ex)
         {

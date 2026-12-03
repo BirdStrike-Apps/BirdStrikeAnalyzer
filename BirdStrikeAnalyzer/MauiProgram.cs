@@ -18,6 +18,7 @@ public static class MauiProgram
         builder.Services.AddSingleton<IDatabase, Database>();
         builder.Services.AddSingleton<BusinessLogic>();
         builder.Services.AddSingleton<AppShell>();
+        builder.Services.AddTransient<LoginPage>();
         builder.Services.AddTransient<MainPage>();
         builder.Services.AddTransient<MapViewPage>();
         builder.Services.AddTransient<BirdStrikesPage>();
