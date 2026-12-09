@@ -28,7 +28,7 @@ public static class MauiProgram
 
         Preferences.Set(
             GeoapifyMapView.ApiKeyPreference,
-            "20e9**f211"
+            "21c631cae36c460fa5b3095841c87c7e"
         );
         
 

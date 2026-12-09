@@ -143,7 +143,7 @@ public sealed class ReportsBarChartDrawable : IDrawable
             canvas.FontColor = Color.FromArgb("#475467");
             canvas.DrawString(_months[month], plot.Left + month * groupWidth, plot.Bottom + 4, groupWidth, 18, HorizontalAlignment.Center, VerticalAlignment.Center);
         }
-        canvas.FillColor = Color.FromArgb("#1682D4");
+        canvas.FillColor = Color.FromArgb("#5C8DB8");
         canvas.FillRoundedRectangle(plot.Left, r.Top + 7, 10, 10, 2);
         canvas.FontColor = Color.FromArgb("#101820");
         canvas.DrawString("Confirmed strikes", plot.Left + 14, r.Top + 4, 130, 16, HorizontalAlignment.Left, VerticalAlignment.Center);

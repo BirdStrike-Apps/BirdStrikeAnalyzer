@@ -6,10 +6,10 @@
     Title="Bird Strikes">
 
     <Grid ColumnDefinitions="*,300" RowDefinitions="Auto,*">
-        <Grid Grid.ColumnSpan="2" Padding="20,14" ColumnDefinitions="48,*,Auto,Auto" ColumnSpacing="8" BackgroundColor="Transparent">
+        <Grid Grid.ColumnSpan="2" Padding="20,14" ColumnDefinitions="48,*,Auto,Auto" ColumnSpacing="8" BackgroundColor="#FF85B5DF">
             <Label Grid.Column="1" Text="Bird Strike Reports" HorizontalTextAlignment="Center" VerticalOptions="Center" FontAttributes="Bold" FontSize="22" />
-            <Button x:Name="RefreshButton" Grid.Column="2" Text="Refresh" Clicked="OnRefreshClicked" BackgroundColor="White" TextColor="#101820" CornerRadius="2" Padding="12,8" FontSize="16" MinimumHeightRequest="44" />
-            <Button x:Name="FilterButton" Grid.Column="3" Text="Filter" Clicked="OnFilterClicked" BackgroundColor="White" TextColor="#101820" CornerRadius="2" Padding="18,8" FontSize="16" MinimumHeightRequest="44" />
+            <Button x:Name="RefreshButton" Grid.Column="2" Text="Refresh" Clicked="OnRefreshClicked" BackgroundColor="#FF5C8DB8" TextColor="#101820" CornerRadius="0" Padding="12,8" FontSize="16" MinimumHeightRequest="44" />
+            <Button x:Name="FilterButton" Grid.Column="3" Text="Filter" Clicked="OnFilterClicked" BackgroundColor="#FF5C8DB8" TextColor="#101820" CornerRadius="0" Padding="18,8" FontSize="16" MinimumHeightRequest="44" />
         </Grid>
 
         <Grid x:Name="ReportsPanel" Grid.Row="1" Grid.ColumnSpan="2" Padding="20" RowDefinitions="Auto,Auto,*" RowSpacing="12">
