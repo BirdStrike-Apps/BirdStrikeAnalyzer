@@ -15,7 +15,7 @@ public sealed class LoginPage : ContentPage
     {
         _businessLogic = businessLogic;
         Title = "Sign in";
-        BackgroundColor = Color.FromArgb("#E7EDFF");
+        Background = Color.FromArgb("#85B5DF");
 
         _emailEntry = new Entry
         {
@@ -38,14 +38,22 @@ public sealed class LoginPage : ContentPage
         _signInButton = new Button
         {
             Text = "Sign in",
-            BackgroundColor = Color.FromArgb("#3159C8"),
-            TextColor = Colors.White,
-            CornerRadius = 10,
+            BackgroundColor = Color.FromArgb("#85B5DF"),
+            TextColor = Color.FromArgb("#101820"),
+            CornerRadius = 0,
             HeightRequest = 50
         };
         _signInButton.Clicked += OnSignInClicked;
         _passwordEntry.Completed += OnPasswordCompleted;
 
+        var logo = new Image
+        {
+            Source = "birdstrike.png",
+            HeightRequest = 104,
+            WidthRequest = 220,
+            Aspect = Aspect.AspectFit,
+            HorizontalOptions = LayoutOptions.Center
+        };
         var title = UiStyle.Heading("BirdStrike Analyzer", 30);
         var subtitle = new Label
         {
@@ -59,6 +67,7 @@ public sealed class LoginPage : ContentPage
             Spacing = 14,
             Children =
             {
+                logo,
                 title,
                 subtitle,
                 new Label { Text = "Email", FontAttributes = FontAttributes.Bold },

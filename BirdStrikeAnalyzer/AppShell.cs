@@ -30,13 +30,13 @@ public sealed class AppShell : Shell
             HorizontalOptions = LayoutOptions.Fill,
             VerticalOptions = LayoutOptions.Center,
             HorizontalTextAlignment = TextAlignment.Start,
-            TextColor = Colors.White,
+            TextColor = Color.FromArgb("#101820"),
             FormattedText = new FormattedString
             {
                 Spans =
                 {
-                    new Span { Text = "Bird", FontSize = 30, TextColor = Colors.White },
-                    new Span { Text = "Strike", FontSize = 30, TextColor = Colors.White, FontAttributes = FontAttributes.Bold | FontAttributes.Italic }
+                    new Span { Text = "Bird", FontSize = 30, TextColor = Color.FromArgb("#101820") },
+                    new Span { Text = "Strike", FontSize = 30, TextColor = Color.FromArgb("#101820"), FontAttributes = FontAttributes.Bold | FontAttributes.Italic }
                 }
             }
         });

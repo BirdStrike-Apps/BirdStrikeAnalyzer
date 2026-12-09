@@ -11,15 +11,15 @@
             </ResourceDictionary.MergedDictionaries>
 
             <!-- BirdStrike design theme. Entries defined here override the merged template styles above. -->
-            <Color x:Key="DesignBlue">#9CCCF8</Color>
-            <Color x:Key="DesignBlueStrong">#1682D4</Color>
+            <Color x:Key="DesignBlue">#FF85B5DF</Color>
+            <Color x:Key="DesignBlueStrong">#FF5C8DB8</Color>
             <Color x:Key="DesignInk">#101820</Color>
             <Color x:Key="DesignMuted">#64748B</Color>
-            <Color x:Key="DesignPaleBlue">#F3F7FB</Color>
+            <Color x:Key="DesignPaleBlue">#FFE6E6E6</Color>
 
             <LinearGradientBrush x:Key="PageGradient" StartPoint="0,0" EndPoint="0,1">
-                <GradientStop Color="#9CCCF8" Offset="0.0" />
-                <GradientStop Color="#F3F7FB" Offset="0.5" />
+                <GradientStop Color="#FF85B5DF" Offset="0.1" />
+                <GradientStop Color="#FFE6E6E6" Offset="0.5" />
                 <GradientStop Color="#FFFFFF" Offset="1.0" />
             </LinearGradientBrush>
 
@@ -39,11 +39,11 @@
                 <Setter Property="BackgroundColor" Value="White" />
                 <Setter Property="Stroke" Value="Transparent" />
                 <Setter Property="StrokeThickness" Value="0" />
-                <Setter Property="StrokeShape" Value="Rectangle" />
+                <Setter Property="StrokeShape" Value="RoundRectangle 3" />
                 <Setter Property="Padding" Value="16,14" />
                 <Setter Property="Shadow">
                     <Setter.Value>
-                        <Shadow Brush="Black" Opacity="0.25" Offset="0,3" Radius="4" />
+                        <Shadow Brush="Black" Opacity="0.14" Offset="0,2" Radius="4" />
                     </Setter.Value>
                 </Setter>
             </Style>
@@ -55,7 +55,7 @@
                 <Setter Property="FontFamily" Value="OpenSansRegular" />
                 <Setter Property="FontSize" Value="18" />
                 <Setter Property="BorderWidth" Value="0" />
-                <Setter Property="CornerRadius" Value="2" />
+                <Setter Property="CornerRadius" Value="0" />
                 <Setter Property="Padding" Value="14,16" />
                 <Setter Property="MinimumHeightRequest" Value="52" />
                 <Setter Property="Shadow">

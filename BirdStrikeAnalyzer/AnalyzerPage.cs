@@ -39,7 +39,7 @@ public sealed class AnalyzerPage : ContentPage
     {
         _businessLogic = businessLogic;
         Title = "Analyzer";
-        BackgroundColor = Color.FromArgb("#F3F7FB");
+        Background = Color.FromArgb("#85B5DF");
 
         _chartView = new GraphicsView
         {
@@ -638,7 +638,7 @@ internal sealed class AnalyzerChartDrawable : IDrawable
             {
                 var barWidth = Math.Min(38, slotWidth * 0.58f);
                 var height = Math.Max(2, plot.Bottom - points[index].Y);
-                canvas.FillColor = index % 2 == 0 ? Color.FromArgb("#1682D4") : Color.FromArgb("#6B8DE3");
+                canvas.FillColor = index % 2 == 0 ? Color.FromArgb("#5C8DB8") : Color.FromArgb("#85B5DF");
                 canvas.FillRectangle(points[index].X - barWidth / 2, points[index].Y, barWidth, height);
             }
         }
@@ -646,13 +646,13 @@ internal sealed class AnalyzerChartDrawable : IDrawable
         {
             if (ChartType == "Line" && points.Count > 1)
             {
-                canvas.StrokeColor = Color.FromArgb("#1682D4");
+                canvas.StrokeColor = Color.FromArgb("#5C8DB8");
                 canvas.StrokeSize = 3;
                 for (var index = 1; index < points.Count; index++)
                     canvas.DrawLine(points[index - 1].X, points[index - 1].Y, points[index].X, points[index].Y);
             }
 
-            canvas.FillColor = Color.FromArgb("#1682D4");
+            canvas.FillColor = Color.FromArgb("#5C8DB8");
             foreach (var point in points)
                 canvas.FillCircle(point.X, point.Y, 10);
         }

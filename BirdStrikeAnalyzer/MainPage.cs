@@ -4,9 +4,8 @@ namespace BirdStrikeAnalyzer;
 
 public sealed class MainPage : ContentPage
 {
-    private static readonly Color PageBackground = Color.FromArgb("#F3F7FB");
-    private static readonly Color PanelBlue = Color.FromArgb("#9CCCF8");
-    private static readonly Color AccentBlue = Color.FromArgb("#1682D4");
+    private static readonly Color PanelBlue = Color.FromArgb("#85B5DF");
+    private static readonly Color AccentBlue = Color.FromArgb("#5C8DB8");
     private static readonly Color Ink = Color.FromArgb("#101820");
     private static readonly Color Muted = Color.FromArgb("#64748B");
 
@@ -24,9 +23,9 @@ public sealed class MainPage : ContentPage
     {
         _businessLogic = businessLogic;
         Title = "Home";
-        BackgroundColor = PageBackground;
+        Background = Color.FromArgb("#85B5DF");
 
-        var connect = new Button { Text = "Refresh data", BackgroundColor = AccentBlue, TextColor = Colors.White, CornerRadius = 4, Padding = new Thickness(14, 6), MinimumHeightRequest = 36 };
+        var connect = new Button { Text = "Refresh data", BackgroundColor = PanelBlue, TextColor = Ink, CornerRadius = 0, Padding = new Thickness(14, 6), MinimumHeightRequest = 36 };
         connect.Clicked += async (_, _) => await LoadDashboardAsync();
         var header = new Grid { ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) }, ColumnSpacing = 12, Padding = new Thickness(20, 14), BackgroundColor = PanelBlue };
         header.Add(new Label { Text = "BirdStrike Analyzer", FontSize = 25, FontAttributes = FontAttributes.Bold, TextColor = Ink, VerticalOptions = LayoutOptions.Center });
@@ -93,10 +92,11 @@ public sealed class MainPage : ContentPage
 
     private static Border Panel(View heading, View content) => new()
     {
-        BackgroundColor = PanelBlue,
+        BackgroundColor = Colors.White,
         Stroke = Colors.Transparent,
-        StrokeShape = new Microsoft.Maui.Controls.Shapes.Rectangle(),
+        StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 3 },
         Padding = new Thickness(16),
+        Shadow = new Shadow { Brush = Colors.Black, Opacity = 0.14f, Offset = new Point(0, 2), Radius = 4 },
         Content = new VerticalStackLayout { Spacing = 10, Children = { heading, content } }
     };
 
@@ -119,7 +119,7 @@ public sealed class MainPage : ContentPage
             RenderBuildingCounts(await buildingsTask);
             var monthly = await monthlyTask;
             _monthlyChart.Drawable = new ReportsBarChartDrawable(monthly.Months,
-                new[] { new MonthlySeries("Confirmed strikes", "#1682D4", monthly.Counts.ToArray()) });
+                new[] { new MonthlySeries("Confirmed strikes", "#5C8DB8", monthly.Counts.ToArray()) });
             _monthlyChart.Invalidate();
             _homeMap.Show(await mapTask);
             _connectionStatus.Text = "Supabase data loaded.";
@@ -185,8 +185,8 @@ public sealed class MainPage : ContentPage
                 Padding = new Thickness(12, 7),
                 HorizontalOptions = LayoutOptions.Fill,
                 BackgroundColor = AccentBlue,
-                TextColor = Colors.White,
-                CornerRadius = 5
+                TextColor = Ink,
+                CornerRadius = 0
             };
             confirmButton.Clicked += async (_, _) => await ConfirmAsync(report.Id);
 
@@ -203,7 +203,7 @@ public sealed class MainPage : ContentPage
                 BackgroundColor = Colors.White,
                 Stroke = Color.FromArgb("#D5E2EF"),
                 StrokeThickness = 1,
-                StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 8 },
+                StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 3 },
                 Padding = 12,
                 Content = details
             });

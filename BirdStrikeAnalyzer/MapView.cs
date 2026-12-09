@@ -5,7 +5,7 @@ namespace BirdStrikeAnalyzer;
 /// <summary>Expanded campus map view using the same hotspot drawable and sample data as Home.</summary>
 public sealed class MapViewPage : ContentPage
 {
-    private static readonly Color PanelBlue = Color.FromArgb("#9CCCF8");
+    private static readonly Color PanelBlue = Colors.White;
     private static readonly Color Ink = Color.FromArgb("#101820");
     private static readonly Color Muted = Color.FromArgb("#64748B");
     private readonly BusinessLogic _businessLogic;
@@ -17,7 +17,7 @@ public sealed class MapViewPage : ContentPage
     {
         _businessLogic = businessLogic;
         Title = "Map View";
-        BackgroundColor = Color.FromArgb("#F3F7FB");
+        Background = Color.FromArgb("#85B5DF");
 
         _map = new GeoapifyMapView
         {
@@ -44,7 +44,9 @@ public sealed class MapViewPage : ContentPage
         {
             BackgroundColor = PanelBlue,
             Stroke = Colors.Transparent,
+            StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 3 },
             Padding = new Thickness(16),
+            Shadow = new Shadow { Brush = Colors.Black, Opacity = 0.14f, Offset = new Point(0, 2), Radius = 4 },
             Content = mapPanelContent
         };
 
