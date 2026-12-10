@@ -12,8 +12,13 @@ public interface IDatabase
     Task SignInAsync(string email, string password, CancellationToken cancellationToken = default);
     Task SignOutAsync(CancellationToken cancellationToken = default);
     Task AddBuildingDoorAsync(BuildingDoors buildingDoor, CancellationToken cancellationToken = default);
-    Task UpdateBuildingDoorAsync(
-        BuildingDoors buildingDoor,
-        CancellationToken cancellationToken = default);
+    Task UpdateBuildingDoorAsync(BuildingDoors buildingDoor, CancellationToken cancellationToken = default);
+    // Update the name of an existing building.
+    Task UpdateBuildingNameAsync(string oldBuildingName,string newBuildingName,CancellationToken cancellationToken = default);
 
+    // Delete a building and its associated doors.
+    Task DeleteBuildingAsync(string buildingName,CancellationToken cancellationToken = default);
+
+    // Delete a specific door.
+    Task DeleteBuildingDoorAsync(Guid buildingDoorId,CancellationToken cancellationToken = default);
 }
