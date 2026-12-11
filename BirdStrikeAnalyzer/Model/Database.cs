@@ -107,6 +107,119 @@ public sealed class Database : IDatabase
         return response.Models;
     }
 
+    public async Task CreateReporterAccountAsync(string firstName, string lastName, string email, string password, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
+            throw new ArgumentException("Email and password are required.");
+
+        cancellationToken.ThrowIfCancellationRequested();
+        var authClient = new Client(SupabaseSettings.ProjectUrl, SupabaseSettings.PublishableKey,
+            new SupabaseOptions { AutoRefreshToken = false, AutoConnectRealtime = false });
+        try
+        {
+            await authClient.InitializeAsync();
+        }
+        catch (Exception ex)
+        {
+            LogReporterCreationFailure("auth client initialization", ex, email);
+            throw;
+        }
+
+        // Keep account authentication separate from the app's analyst session.
+        Supabase.Gotrue.Session? session;
+        try
+        {
+            session = await authClient.Auth.SignUp(email.Trim(), password);
+        }
+        catch (Exception ex)
+        {
+            if (!IsAlreadyRegistered(ex))
+            {
+                LogReporterCreationFailure("account signup", ex, email);
+                throw;
+            }
+
+            try
+            {
+                session = await authClient.Auth.SignIn(email.Trim(), password);
+            }
+            catch (Exception signInException)
+            {
+                LogReporterCreationFailure("existing account sign-in", signInException, email);
+                throw;
+            }
+        }
+
+        // For an existing confirmed address, Supabase signup can return an
+        // obfuscated user with an empty identities list. Sign in to get the real ID.
+        if (session?.User?.Identities is { Count: 0 })
+        {
+            try
+            {
+                session = await authClient.Auth.SignIn(email.Trim(), password);
+            }
+            catch (Exception ex)
+            {
+                LogReporterCreationFailure("existing account sign-in", ex, email);
+                throw;
+            }
+        }
+
+        var userId = session?.User?.Id ?? authClient.Auth.CurrentUser?.Id;
+        if (!Guid.TryParse(userId, out var reporterId))
+        {
+            System.Diagnostics.Debug.WriteLine(
+                $"Reporter creation failed at user id: signup returned a session user={session?.User is not null}, current user={authClient.Auth.CurrentUser is not null}.");
+            throw new InvalidOperationException("Supabase created no usable user session. Check whether email confirmation is enabled; the reporter row could not be created without that user's authenticated ID.");
+        }
+
+        var reporter = new Reporter
+        {
+            ReporterId = reporterId,
+            FirstName = firstName.Trim(),
+            LastName = lastName.Trim(),
+            AssignedBuildings = null
+        };
+        // Use the signed-in analyst session for the profile insert. This also works
+        // when signup requires email confirmation and has no reporter session yet.
+        try
+        {
+            var analystClient = await GetClientAsync(cancellationToken);
+            var existing = await analystClient.From<Reporter>()
+                .Where(item => item.ReporterId == reporterId)
+                .Get(cancellationToken);
+            if (existing.Models.Count > 0)
+                throw new InvalidOperationException("Reporter profile already exists for this account.");
+
+            await analystClient.From<Reporter>().Insert(reporter, cancellationToken: cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            LogReporterCreationFailure("reporter profile insert", ex, email);
+            throw;
+        }
+    }
+
+    private static bool IsAlreadyRegistered(Exception exception) =>
+        exception.Message.Contains("already registered", StringComparison.OrdinalIgnoreCase) ||
+        exception.Message.Contains("already exists", StringComparison.OrdinalIgnoreCase);
+
+    private static void LogReporterCreationFailure(string stage, Exception exception, string email)
+    {
+        var safeMessage = exception.Message.Replace(email, "[email]", StringComparison.OrdinalIgnoreCase);
+        System.Diagnostics.Debug.WriteLine(
+            $"Reporter creation failed at {stage} ({exception.GetType().Name}): {safeMessage}");
+    }
+
+    public async Task UpdateReporterBuildingAsync(Guid reporterId, string? building, CancellationToken cancellationToken = default)
+    {
+        var client = await GetClientAsync(cancellationToken);
+        await client.From<Reporter>()
+            .Where(reporter => reporter.ReporterId == reporterId)
+            .Set(reporter => reporter.AssignedBuildings, building)
+            .Update(cancellationToken: cancellationToken);
+    }
+
     public async Task ConfirmBirdStrikeSubmissionAsync(Guid submissionId, CancellationToken cancellationToken = default)
     {
         var client = await GetClientAsync(cancellationToken);

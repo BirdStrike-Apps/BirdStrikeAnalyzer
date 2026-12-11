@@ -47,10 +47,12 @@ public sealed class MainPage : ContentPage
         {
             Content = _reportersTable,
             VerticalOptions = LayoutOptions.Fill,
-            HeightRequest = 400
+            HeightRequest = 340,
+            MinimumHeightRequest = 0,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Always
         };
         var reporterPanel = Panel(Heading("Reporters"), reportersList);
-        reporterPanel.HeightRequest = 460;
+        reporterPanel.HeightRequest = 420;
         reporterPanel.VerticalOptions = LayoutOptions.Start;
         // Keep this dashboard card bounded so a large building list does not
         // increase the page height; only the rows inside the card scroll.
@@ -85,7 +87,7 @@ public sealed class MainPage : ContentPage
         var pageGrid = new Grid { RowDefinitions = { new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Star) }, Children = { header } };
         pageGrid.Add(new ScrollView { Content = body }, 0, 1);
         Content = pageGrid;
-        Loaded += async (_, _) => await LoadDashboardAsync();
+        Appearing += async (_, _) => await LoadDashboardAsync();
     }
 
     private static Label Heading(string text) => new() { Text = text, FontSize = 20, TextColor = Ink };
@@ -135,11 +137,14 @@ public sealed class MainPage : ContentPage
     private void RenderReporters(IReadOnlyList<ReporterBuildingAssignment> reporters)
     {
         _reportersTable.Children.Clear();
-        AddTableHeader(_reportersTable, "Reporter", "Assigned building");
+        AddTableHeader(_reportersTable, "Reporter", "Assigned buildings");
         if (reporters.Count == 0) _reportersTable.Children.Add(EmptyRow("No reporters found."));
-        foreach (var reporter in reporters) AddTableRow(_reportersTable, reporter.Reporter, reporter.Building);
+        foreach (var reporter in reporters) AddTableRow(_reportersTable, reporter.Reporter, LimitBuildingText(reporter.BuildingDisplay, 44),
+            () => Shell.Current.GoToAsync("//reporters"));
     }
 
+    private static string LimitBuildingText(string value, int maxLength) =>
+        value.Length <= maxLength ? value : value[..(maxLength - 3)] + "...";
     private void RenderBuildingCounts(IReadOnlyList<BuildingConfirmationCount> buildings)
     {
         _buildingsTable.Children.Clear();
@@ -156,12 +161,19 @@ public sealed class MainPage : ContentPage
         table.Children.Add(grid);
     }
 
-    private static void AddTableRow(VerticalStackLayout table, string first, string second)
+    private static void AddTableRow(VerticalStackLayout table, string first, string second, Func<Task>? onTap = null)
     {
         var grid = new Grid { ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(new GridLength(1, GridUnitType.Auto)) }, Padding = new Thickness(8, 9), ColumnSpacing = 8 };
         grid.Add(new Label { Text = first, FontSize = 13, TextColor = Ink, VerticalTextAlignment = TextAlignment.Center });
         grid.Add(new Label { Text = second, FontSize = 13, TextColor = Ink, HorizontalTextAlignment = TextAlignment.End, VerticalTextAlignment = TextAlignment.Center });
-        table.Children.Add(new Border { Stroke = Color.FromArgb("#E2E8F0"), StrokeThickness = 0.5, Content = grid });
+        var row = new Border { Stroke = Color.FromArgb("#E2E8F0"), StrokeThickness = 0.5, Content = grid };
+        if (onTap is not null)
+        {
+            var tap = new TapGestureRecognizer();
+            tap.Tapped += async (_, _) => await onTap();
+            row.GestureRecognizers.Add(tap);
+        }
+        table.Children.Add(row);
     }
 
     private static View EmptyRow(string text) => new Label { Text = text, TextColor = Muted, FontSize = 13, Padding = new Thickness(8) };
