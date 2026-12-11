@@ -49,6 +49,7 @@ public sealed class AppShell : Shell
         Items.Add(MakeItem("Doors", "doors",
             () => new DoorManagementPage(
                 services.GetRequiredService<BusinessLogic>())));
+        Items.Add(MakeItem("Reporters", "reporters", () => new ReportersPage(services.GetRequiredService<BusinessLogic>())));
     }
 
     private static FlyoutItem MakeItem(string title, string route, Func<Page> createPage)

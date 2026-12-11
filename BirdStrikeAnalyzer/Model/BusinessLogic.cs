@@ -67,13 +67,30 @@ public sealed class BusinessLogic(IDatabase database)
     public async Task<IReadOnlyList<ReporterBuildingAssignment>> GetReporterAssignmentsAsync(CancellationToken cancellationToken = default)
     {
         var reporters = await database.GetReportersAsync(cancellationToken);
-        var doors = await database.GetBuildingDoorsAsync(cancellationToken);
-        var buildings = doors.Select(item => item.BuildingName).Where(name => !string.IsNullOrWhiteSpace(name))
-            .Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(_ => Random.Shared.Next()).ToList();
-        return reporters.OrderBy(item => item.FirstName).ThenBy(item => item.LastName).Select((reporter, index) =>
+        return reporters.OrderBy(item => item.FirstName).ThenBy(item => item.LastName).Select(reporter =>
             new ReporterBuildingAssignment(
-                string.IsNullOrWhiteSpace(reporter.FullName) ? "Unnamed reporter" : reporter.FullName,
-                index < buildings.Count ? buildings[index] : "Unassigned")).ToList();
+                reporter.ReporterId,
+                string.IsNullOrWhiteSpace(reporter.FullName) ? reporter.ReporterId.ToString() : reporter.FullName,
+                Reporter.ParseBuildingNames(reporter.AssignedBuildings))).ToList();
+    }
+
+    public Task CreateReporterAccountAsync(string firstName, string lastName, string email, string password, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(firstName))
+            throw new ArgumentException("Enter a first name.", nameof(firstName));
+        if (string.IsNullOrWhiteSpace(lastName))
+            throw new ArgumentException("Enter a last name.", nameof(lastName));
+        if (string.IsNullOrWhiteSpace(email) || !email.Contains('@'))
+            throw new ArgumentException("Enter a valid email address.", nameof(email));
+        if (string.IsNullOrWhiteSpace(password) || password.Length < 6)
+            throw new ArgumentException("Password must be at least 6 characters.", nameof(password));
+        return database.CreateReporterAccountAsync(firstName.Trim(), lastName.Trim(), email.Trim(), password, cancellationToken);
+    }
+
+    public async Task AssignReporterBuildingsAsync(Guid reporterId, IEnumerable<string> buildings, CancellationToken cancellationToken = default)
+    {
+        var serialized = Reporter.SerializeBuildingNames(buildings);
+        await database.UpdateReporterBuildingAsync(reporterId, serialized, cancellationToken);
     }
 
     public async Task<IReadOnlyList<BuildingConfirmationCount>> GetBuildingConfirmationsLast30DaysAsync(CancellationToken cancellationToken = default)
@@ -321,6 +338,9 @@ public sealed class BusinessLogic(IDatabase database)
 
 }
 
-public sealed record ReporterBuildingAssignment(string Reporter, string Building);
+public sealed record ReporterBuildingAssignment(Guid ReporterId, string Reporter, IReadOnlyList<string> Buildings)
+{
+    public string BuildingDisplay => Buildings.Count == 0 ? "Unassigned" : string.Join(", ", Buildings);
+}
 public sealed record BuildingConfirmationCount(string Building, int Count);
 public sealed record MonthlyConfirmationData(IReadOnlyList<string> Months, IReadOnlyList<int> Counts);
