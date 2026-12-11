@@ -328,6 +328,127 @@ public sealed class BusinessLogic(IDatabase database)
             existingDoor, cancellationToken);
     }
 
+    public async Task EditBuildingAsync(
+        string oldBuildingName,
+        string newBuildingName,
+        CancellationToken cancellationToken = default)
+    {
+        // Validate building names.
+        if (string.IsNullOrWhiteSpace(oldBuildingName))
+            throw new ArgumentException("Select a building.");
+
+        if (string.IsNullOrWhiteSpace(newBuildingName))
+            throw new ArgumentException("Building name is required.");
+
+        newBuildingName = newBuildingName.Trim();
+
+        var buildings = await GetBuildingsAsync(cancellationToken);
+
+        // Verify that the selected building exists.
+        if (!buildings.Contains(oldBuildingName))
+            throw new InvalidOperationException("Building not found.");
+
+        // Prevent duplicate building names.
+        if (buildings.Any(name =>
+            name != oldBuildingName &&
+            string.Equals(
+                name.Trim(),
+                newBuildingName,
+                StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new InvalidOperationException(
+                "Building already exists.");
+        }
+
+        // Update the building name.
+        await database.UpdateBuildingNameAsync(
+            oldBuildingName,
+            newBuildingName,
+            cancellationToken);
+    }
+
+    public async Task DeleteBuildingAsync(
+        string buildingName,
+        CancellationToken cancellationToken = default)
+    {
+        // Validate building name.
+        if (string.IsNullOrWhiteSpace(buildingName))
+            throw new ArgumentException("Select a building.");
+
+        var doors = await database.GetBuildingDoorsAsync(
+            cancellationToken);
+
+        // Find all doors associated with the building.
+        var buildingDoors = doors
+            .Where(door => door.BuildingName == buildingName)
+            .ToList();
+
+        if (buildingDoors.Count == 0)
+            throw new InvalidOperationException(
+                "Building not found.");
+
+        // Collect the associated door IDs.
+        var doorIds = buildingDoors
+            .Select(door => door.BuildingDoorId)
+            .ToHashSet();
+
+        var submissions = await database
+            .GetBirdStrikeSubmissionsAsync(cancellationToken);
+
+        // Protect existing bird strike reports.
+        if (submissions.Any(submission =>
+            doorIds.Contains(submission.BuildingDoorId)))
+        {
+            throw new InvalidOperationException(
+                "Cannot delete this building because it has " +
+                "associated bird strike reports.");
+        }
+
+        // Delete the building and its doors.
+        await database.DeleteBuildingAsync(
+            buildingName, cancellationToken);
+    }
+    public async Task DeleteDoorAsync(
+        Guid doorId,
+        CancellationToken cancellationToken = default)
+    {
+        var doors = await database.GetBuildingDoorsAsync(
+            cancellationToken);
+
+        // Find the selected door.
+        var existingDoor = doors.FirstOrDefault(
+            door => door.BuildingDoorId == doorId);
+
+        if (existingDoor is null)
+            throw new InvalidOperationException("Door not found.");
+
+        // Prevent deleting the last door of a building.
+        var doorCount = doors.Count(door =>
+            door.BuildingName == existingDoor.BuildingName);
+
+        if (doorCount == 1)
+        {
+            throw new InvalidOperationException(
+                "Cannot delete the last door. " +
+                "Use Delete Building instead.");
+        }
+
+        var submissions = await database
+            .GetBirdStrikeSubmissionsAsync(cancellationToken);
+
+        // Protect existing bird strike reports.
+        if (submissions.Any(submission =>
+            submission.BuildingDoorId == doorId))
+        {
+            throw new InvalidOperationException(
+                "Cannot delete this door because it has " +
+                "associated bird strike reports.");
+        }
+
+        // Delete the selected door.
+        await database.DeleteBuildingDoorAsync(
+            doorId, cancellationToken);
+    }
     private static float Normalize(double value, double min, double max, float inset) =>
         max == min ? 0.5f : inset + (float)((value - min) / (max - min)) * (1f - 2f * inset);
 

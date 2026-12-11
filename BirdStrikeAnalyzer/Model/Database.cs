@@ -41,20 +41,57 @@ public sealed class Database : IDatabase
         await client.From<BuildingDoors>()
             .Insert(buildingDoor, cancellationToken: cancellationToken);
     }
-// Update an existing door in Supabase.
-public async Task UpdateBuildingDoorAsync(
-    BuildingDoors buildingDoor,
-    CancellationToken cancellationToken = default)
-{
-    var client = await GetClientAsync(cancellationToken);
+    // Update an existing door in Supabase.
+    public async Task UpdateBuildingDoorAsync(
+        BuildingDoors buildingDoor,
+        CancellationToken cancellationToken = default)
+    {
+        var client = await GetClientAsync(cancellationToken);
 
-    await client.From<BuildingDoors>()
-        .Where(door => door.BuildingDoorId == buildingDoor.BuildingDoorId)
-        .Set(door => door.Door, buildingDoor.Door)
-        .Set(door => door.Latitude, buildingDoor.Latitude)
-        .Set(door => door.Longitude, buildingDoor.Longitude)
-        .Update(cancellationToken: cancellationToken);
-}
+        await client.From<BuildingDoors>()
+            .Where(door => door.BuildingDoorId == buildingDoor.BuildingDoorId)
+            .Set(door => door.Door, buildingDoor.Door)
+            .Set(door => door.Latitude, buildingDoor.Latitude)
+            .Set(door => door.Longitude, buildingDoor.Longitude)
+            .Update(cancellationToken: cancellationToken);
+    }
+    // Update the name of an existing building.
+    public async Task UpdateBuildingNameAsync(
+        string oldBuildingName,
+        string newBuildingName,
+        CancellationToken cancellationToken = default)
+    {
+        var client = await GetClientAsync(cancellationToken);
+
+        await client.From<BuildingDoors>()
+            .Where(b => b.BuildingName == oldBuildingName)
+            .Set(b => b.BuildingName, newBuildingName)
+            .Update(cancellationToken: cancellationToken);
+    }
+
+    // Delete a building and all its associated doors.
+    public async Task DeleteBuildingAsync(
+        string buildingName,
+        CancellationToken cancellationToken = default)
+    {
+        var client = await GetClientAsync(cancellationToken);
+
+        await client.From<BuildingDoors>()
+            .Where(b => b.BuildingName == buildingName)
+            .Delete(cancellationToken: cancellationToken);
+    }
+
+    // Delete a specific door using its unique ID.
+    public async Task DeleteBuildingDoorAsync(
+        Guid buildingDoorId,
+        CancellationToken cancellationToken = default)
+    {
+        var client = await GetClientAsync(cancellationToken);
+
+        await client.From<BuildingDoors>()
+            .Where(d => d.BuildingDoorId == buildingDoorId)
+            .Delete(cancellationToken: cancellationToken);
+    }
 
     public async Task<IReadOnlyList<BirdStrikeConfirmation>> GetBirdStrikeConfirmationsAsync(CancellationToken cancellationToken = default)
     {
