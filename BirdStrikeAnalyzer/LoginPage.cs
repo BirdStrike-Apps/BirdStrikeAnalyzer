@@ -46,21 +46,21 @@ public sealed class LoginPage : ContentPage
 
         // Remove the native Windows password entry border.
 #if WINDOWS
-        _passwordEntry.HandlerChanged += (sender, e) =>
-        {
-            if (_passwordEntry.Handler?.PlatformView
-                is Microsoft.UI.Xaml.Controls.TextBox textBox)
-            {
-                textBox.BorderThickness =
-                    new Microsoft.UI.Xaml.Thickness(0);
-            }
-            else if (_passwordEntry.Handler?.PlatformView
-                is Microsoft.UI.Xaml.Controls.PasswordBox passwordBox)
-            {
-                passwordBox.BorderThickness =
-                    new Microsoft.UI.Xaml.Thickness(0);
-            }
-        };
+_passwordEntry.HandlerChanged += (sender, e) =>
+{
+    if (_passwordEntry.Handler?.PlatformView
+        is Microsoft.UI.Xaml.Controls.Control control)
+    {
+        control.BorderThickness =
+            new Microsoft.UI.Xaml.Thickness(0);
+
+        control.Resources["TextControlBorderThemeThickness"] =
+            new Microsoft.UI.Xaml.Thickness(0);
+
+        control.Resources["TextControlBorderThemeThicknessFocused"] =
+            new Microsoft.UI.Xaml.Thickness(0);
+    }
+};
 #endif
 
         // Password visibility button.
