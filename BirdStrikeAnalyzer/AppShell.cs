@@ -45,13 +45,7 @@ public sealed class AppShell : Shell
         Items.Add(MakeItem("Map View", "mapview", () => services.GetRequiredService<MapViewPage>()));
         Items.Add(MakeItem("Bird Strikes", "birdstrikes", () => services.GetRequiredService<BirdStrikesPage>()));
         Items.Add(MakeItem("Analyzer", "analyzer", () => services.GetRequiredService<AnalyzerPage>()));
-
-        // Items.Add(MakeItem("Buildings", "buildings", () => new BuildingManagementPage(services.GetRequiredService<BusinessLogic>())));
-        // Items.Add(MakeItem("Doors", "doors",
-        //     () => new DoorManagementPage(
-        //         services.GetRequiredService<BusinessLogic>())));
         Items.Add(MakeItem("Reporters", "reporters", () => new ReportersPage(services.GetRequiredService<BusinessLogic>())));
-
         Items.Add(MakeItem("Manage Buildings", "buildings",() => new BuildingManagementPage(services.GetRequiredService<BusinessLogic>())));
 
     }

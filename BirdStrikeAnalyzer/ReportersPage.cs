@@ -8,7 +8,7 @@ public sealed class ReportersPage : ContentPage
 {
     private static readonly Color Ink = Color.FromArgb("#101820");
     private static readonly Color Muted = Color.FromArgb("#64748B");
-    private static readonly Color Accent = Color.FromArgb("#5C8DB8");
+    private static readonly Color Accent = Color.FromArgb("#85B5DF");
 
     private readonly BusinessLogic _businessLogic;
     private readonly VerticalStackLayout _rows = new() { Spacing = 0 };
@@ -26,18 +26,20 @@ public sealed class ReportersPage : ContentPage
     {
         _businessLogic = businessLogic;
         Title = "Reporters";
-        BackgroundColor = Color.FromArgb("#85B5DF");
+        Background = Color.FromArgb("#85B5DF");
 
         var createButton = new Button
         {
-            Text = "Create reporter account", BackgroundColor = Accent, TextColor = Ink,
-            CornerRadius = 3, HorizontalOptions = LayoutOptions.Start
+            Text = "Create reporter account",
+            HorizontalOptions = LayoutOptions.Start
         };
         createButton.Clicked += async (_, _) => await CreateReporterAsync();
         var refreshButton = new Button
         {
-            Text = "Refresh", BackgroundColor = Colors.White, TextColor = Ink,
-            CornerRadius = 3, HorizontalOptions = LayoutOptions.Start
+            Text = "Refresh",
+            FontSize = 14,
+            Padding = new Thickness(18, 8),
+            VerticalOptions = LayoutOptions.Center
         };
         refreshButton.Clicked += async (_, _) => await LoadAsync();
         _search.TextChanged += (_, _) => Render(_loadedReporters, _loadedBuildings);
@@ -47,7 +49,8 @@ public sealed class ReportersPage : ContentPage
             Spacing = 8,
             Children =
             {
-                new Label { Text = "Create reporter", FontSize = 18, FontAttributes = FontAttributes.Bold, TextColor = Ink },
+                UiStyle.Heading("Create reporter", 20),
+                UiStyle.Divider(),
                 _firstName, _lastName, _email, _password, createButton
             }
         };
@@ -57,36 +60,44 @@ public sealed class ReportersPage : ContentPage
             Spacing = 10,
             Children =
             {
-                new Label { Text = "Reporters and assigned buildings", FontSize = 20, FontAttributes = FontAttributes.Bold, TextColor = Ink },
+                UiStyle.Heading("Reporters and assigned buildings", 20),
+                UiStyle.Divider(),
                 new Label { Text = "Search by name or ID. Building chips can be added or removed per user.", FontSize = 13, TextColor = Muted },
                 _search,
                 _rows
             }
         };
 
-        var content = new VerticalStackLayout
+        var header = new Grid
         {
-            Spacing = 18,
-            Padding = new Thickness(24),
+            ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) },
+            ColumnSpacing = 18
+        };
+        header.Add(new VerticalStackLayout
+        {
+            Spacing = 3,
             Children =
             {
-                new HorizontalStackLayout { Spacing = 10, Children = { refreshButton, _status } },
-                Card(accountForm),
-                Card(directory)
+                UiStyle.Heading("Reporters", 30),
+                new Label { Text = "Manage reporter accounts and building assignments.", FontSize = 14, TextColor = Color.FromArgb("#475467") }
             }
+        });
+        header.Add(new HorizontalStackLayout
+        {
+            Spacing = 8,
+            VerticalOptions = LayoutOptions.Center,
+            Children = { _status, refreshButton }
+        }, 1);
+
+        var content = new VerticalStackLayout
+        {
+            Padding = new Thickness(22, 18),
+            Spacing = 16,
+            Children = { header, UiStyle.Card(accountForm), UiStyle.Card(directory) }
         };
         Content = new ScrollView { Content = content };
         Loaded += async (_, _) => await LoadAsync();
     }
-
-    private static Border Card(View content) => new()
-    {
-        BackgroundColor = Colors.White,
-        Stroke = Color.FromArgb("#D5E2EF"),
-        StrokeThickness = 1,
-        Padding = 18,
-        Content = content
-    };
 
     private async Task LoadAsync()
     {
@@ -175,8 +186,8 @@ public sealed class ReportersPage : ContentPage
                 var chip = new Border
                 {
                     Stroke = Color.FromArgb("#BCD2EA"),
-                    BackgroundColor = Color.FromArgb("#E8F1FB"),
-                    StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 10 },
+                    BackgroundColor = Color.FromArgb("#DCEBFA"),
+                    StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 3 },
                     Padding = new Thickness(8, 2),
                     Margin = new Thickness(3),
                     Content = new HorizontalStackLayout
@@ -200,11 +211,11 @@ public sealed class ReportersPage : ContentPage
                 WidthRequest = 38,
                 HeightRequest = 34,
                 MinimumHeightRequest = 34,
-                BackgroundColor = Colors.White,
+                BackgroundColor = Accent,
                 TextColor = Ink,
                 BorderColor = Color.FromArgb("#BCD2EA"),
                 BorderWidth = 1,
-                CornerRadius = 10,
+                CornerRadius = 0,
                 Margin = new Thickness(3)
             };
             addButton.Clicked += async (_, _) => await AddBuildingAsync(reporter, buildingOptions);
