@@ -100,6 +100,58 @@ public sealed class Database : IDatabase
         return response.Models;
     }
 
+    public async Task<IReadOnlyList<BirdStrikePhoto>> GetBirdStrikePhotosAsync(CancellationToken cancellationToken = default)
+    {
+        var client = await GetClientAsync(cancellationToken);
+        var response = await client.From<BirdStrikePhoto>().Get(cancellationToken);
+        return response.Models;
+    }
+
+    public async Task<string> CreatePhotoUrlAsync(string storagePath, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(storagePath))
+            throw new ArgumentException("The photo record does not contain a storage path.", nameof(storagePath));
+
+        // Some reporter versions store a full Supabase object URL in photo_source;
+        // newer versions may store only the object path. Accept both formats.
+        var source = storagePath.Trim();
+        if (Uri.TryCreate(source, UriKind.Absolute, out var sourceUri) &&
+            (sourceUri.Scheme == Uri.UriSchemeHttps || sourceUri.Scheme == Uri.UriSchemeHttp))
+        {
+            var marker = "/storage/v1/object/";
+            var objectIndex = sourceUri.AbsolutePath.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
+            if (objectIndex < 0)
+                return source; // A complete external/public image URL can be loaded directly.
+
+            var objectPart = sourceUri.AbsolutePath[(objectIndex + marker.Length)..];
+            var segments = objectPart.Split('/', StringSplitOptions.RemoveEmptyEntries);
+            if (segments.Length < 2 || !string.Equals(segments[0], "public", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(segments[0], "sign", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(segments[0], "authenticated", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("The photo URL is not a recognized Supabase Storage object URL.");
+
+            // A public or already-signed URL is directly usable. For an object URL
+            // from this project's private bucket, extract its object path and sign it.
+            if (segments[0].Equals("sign", StringComparison.OrdinalIgnoreCase) ||
+                segments[0].Equals("public", StringComparison.OrdinalIgnoreCase))
+                return source;
+
+            source = string.Join('/', segments.Skip(2).Select(Uri.UnescapeDataString));
+        }
+
+        const string bucket = "EntryPhotos";
+        source = source.TrimStart('/');
+        if (source.StartsWith(bucket + "/", StringComparison.OrdinalIgnoreCase))
+            source = source[(bucket.Length + 1)..];
+
+        if (string.IsNullOrWhiteSpace(source))
+            throw new InvalidOperationException("The photo record contains an empty Storage object path.");
+
+        var client = await GetClientAsync(cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        return await client.Storage.From(bucket).CreateSignedUrl(source, 3600);
+    }
+
     public async Task<IReadOnlyList<Reporter>> GetReportersAsync(CancellationToken cancellationToken = default)
     {
         var client = await GetClientAsync(cancellationToken);
