@@ -339,8 +339,8 @@ public class BuildingManagementPage : ContentPage
     // Display the selected door's coordinates.
     private void UpdateDoorDetails()
     {
-        _latitudeLabel.Text = SelectedDoor?.Latitude?.ToString("F6", CultureInfo.InvariantCulture) ?? "—";
-        _longitudeLabel.Text = SelectedDoor?.Longitude?.ToString("F6", CultureInfo.InvariantCulture) ?? "—";
+        _latitudeLabel.Text = SelectedDoor?.Latitude.ToString("F6", CultureInfo.InvariantCulture) ?? "—";
+        _longitudeLabel.Text = SelectedDoor?.Longitude.ToString("F6", CultureInfo.InvariantCulture) ?? "—";
     }
 
     // Enable or disable buttons based on selection.
@@ -398,19 +398,19 @@ public class BuildingManagementPage : ContentPage
         }
         catch (ArgumentException ex)
         {
-            await DisplayAlert(
+            await DisplayAlertAsync(
                 "Invalid Input", ex.Message, "OK");
         }
         catch (InvalidOperationException ex)
         {
-            await DisplayAlert(
+            await DisplayAlertAsync(
                 "Error", ex.Message, "OK");
         }
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine(ex);
 
-            await DisplayAlert(
+            await DisplayAlertAsync(
                 "Error",
                 "Unable to complete the operation.",
                 "OK");
@@ -440,7 +440,7 @@ public class BuildingManagementPage : ContentPage
         var latitudeInput = await DisplayPromptAsync(
             title,
             "Enter latitude:",
-            initialValue: existingDoor?.Latitude?.ToString(
+            initialValue: existingDoor?.Latitude.ToString(
                 CultureInfo.InvariantCulture) ?? "",
             keyboard: Keyboard.Numeric);
 
@@ -450,7 +450,7 @@ public class BuildingManagementPage : ContentPage
         var longitudeInput = await DisplayPromptAsync(
             title,
             "Enter longitude:",
-            initialValue: existingDoor?.Longitude?.ToString(
+            initialValue: existingDoor?.Longitude.ToString(
                 CultureInfo.InvariantCulture) ?? "",
             keyboard: Keyboard.Numeric);
 
@@ -505,7 +505,7 @@ public class BuildingManagementPage : ContentPage
 
         await LoadBuildingsAsync(buildingName.Trim());
 
-        await DisplayAlert(
+        await DisplayAlertAsync(
             "Success",
             "Building added successfully.",
             "OK");
@@ -533,7 +533,7 @@ public class BuildingManagementPage : ContentPage
 
         await LoadBuildingsAsync(newName.Trim());
 
-        await DisplayAlert(
+        await DisplayAlertAsync(
             "Success",
             "Building updated successfully.",
             "OK");
@@ -547,7 +547,7 @@ public class BuildingManagementPage : ContentPage
         if (building is null)
             return;
 
-        bool confirmed = await DisplayAlert(
+        bool confirmed = await DisplayAlertAsync(
             "Delete Building",
             $"Are you sure you want to delete '{building}' " +
             "and all its associated doors?",
@@ -561,7 +561,7 @@ public class BuildingManagementPage : ContentPage
 
         await LoadBuildingsAsync();
 
-        await DisplayAlert(
+        await DisplayAlertAsync(
             "Success",
             "Building deleted successfully.",
             "OK");
@@ -588,7 +588,7 @@ public class BuildingManagementPage : ContentPage
 
         await LoadDoorsAsync();
 
-        await DisplayAlert(
+        await DisplayAlertAsync(
             "Success",
             "Door added successfully.",
             "OK");
@@ -616,7 +616,7 @@ public class BuildingManagementPage : ContentPage
 
         await LoadDoorsAsync(door.BuildingDoorId);
 
-        await DisplayAlert(
+        await DisplayAlertAsync(
             "Success",
             "Door updated successfully.",
             "OK");
@@ -630,7 +630,7 @@ public class BuildingManagementPage : ContentPage
         if (door is null)
             return;
 
-        bool confirmed = await DisplayAlert(
+        bool confirmed = await DisplayAlertAsync(
             "Delete Door",
             $"Are you sure you want to delete door '{door.Door}'?",
             "Delete",
@@ -644,7 +644,7 @@ public class BuildingManagementPage : ContentPage
 
         await LoadDoorsAsync();
 
-        await DisplayAlert(
+        await DisplayAlertAsync(
             "Success",
             "Door deleted successfully.",
             "OK");

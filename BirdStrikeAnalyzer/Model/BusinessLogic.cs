@@ -42,9 +42,14 @@ public sealed class BusinessLogic(IDatabase database)
         var photos = await database.GetBirdStrikePhotosAsync(cancellationToken);
         System.Diagnostics.Debug.WriteLine($"Loaded {photos.Count} photo metadata row(s) from public.photos for {submissions.Count} submission(s).");
         var photosBySubmission = photos
-            .Where(photo => photo.SubmissionId != Guid.Empty && !string.IsNullOrWhiteSpace(photo.PhotoSource))
+            .Where(photo => photo.SubmissionId != Guid.Empty && !string.IsNullOrWhiteSpace(photo.PhotoUrl))
             .GroupBy(photo => photo.SubmissionId)
-            .ToDictionary(group => group.Key, group => (IReadOnlyList<string>)group.Select(photo => photo.PhotoSource.Trim()).ToList());
+            .ToDictionary(
+                group => group.Key,
+                group => (IReadOnlyList<string>)group
+                    .Select(photo => photo.PhotoUrl.Trim())
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList());
         var confirmedIds = confirmations.Select(item => item.SubmissionId).ToHashSet();
         var reporterNames = reporters.ToDictionary(item => item.ReporterId, item =>
             string.IsNullOrWhiteSpace(item.FullName) ? "Unnamed reporter" : item.FullName);
@@ -121,8 +126,6 @@ public sealed class BusinessLogic(IDatabase database)
             .OrderByDescending(item => item.Count).ThenBy(item => item.Building, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
-    public Task<string> GetPhotoUrlAsync(string storagePath, CancellationToken cancellationToken = default) =>
-        database.CreatePhotoUrlAsync(storagePath, cancellationToken);
 
     public Task ConfirmReportAsync(Guid reportId, CancellationToken cancellationToken = default) =>
         database.ConfirmBirdStrikeSubmissionAsync(reportId, cancellationToken);
@@ -135,12 +138,12 @@ public sealed class BusinessLogic(IDatabase database)
         var confirmedIds = confirmations.Select(item => item.SubmissionId).ToHashSet();
         var confirmedSubmissions = submissions.Where(item => confirmedIds.Contains(item.SubmissionId)).ToList();
         var counts = confirmedSubmissions.GroupBy(item => item.BuildingDoorId).ToDictionary(group => group.Key, group => group.Count());
-        var located = doors.Where(door => door.Latitude.HasValue && door.Longitude.HasValue && door.Latitude.Value is >= -90 and <= 90 && door.Longitude.Value is >= -180 and <= 180)
+        var located = doors.Where(door => door.Latitude is >= -90 and <= 90 && door.Longitude is >= -180 and <= 180)
             .GroupBy(door => door.BuildingName).Select(group => new
             {
                 Name = group.Key,
-                Latitude = group.Average(door => door.Latitude!.Value),
-                Longitude = group.Average(door => door.Longitude!.Value),
+                Latitude = group.Average(door => door.Latitude!),
+                Longitude = group.Average(door => door.Longitude!),
                 Count = group.Sum(door => counts.GetValueOrDefault(door.BuildingDoorId))
             }).ToList();
         if (located.Count == 0) return Array.Empty<BuildingReportCount>();

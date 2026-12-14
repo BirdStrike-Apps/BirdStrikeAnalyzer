@@ -227,38 +227,8 @@ public sealed class MainPage : ContentPage
 
     private async Task ShowReportPopupAsync(AnalyzerReport report)
     {
-        var photoStack = new VerticalStackLayout { Spacing = 10 };
-        System.Diagnostics.Debug.WriteLine($"Opening report {report.Id}: {report.PhotoUrls.Count} photo path(s) found.");
-        if (report.PhotoUrls.Count == 0)
-        {
-            photoStack.Children.Add(new Label { Text = "No photos are attached to this report.", TextColor = Muted });
-        }
-        else
-        {
-            foreach (var path in report.PhotoUrls)
-            {
-                try
-                {
-                    var url = await _businessLogic.GetPhotoUrlAsync(path);
-                    if (!Uri.TryCreate(url, UriKind.Absolute, out var imageUri))
-                        throw new InvalidOperationException("Supabase returned an invalid photo URL.");
-                    var image = new Image
-                    {
-                        Source = ImageSource.FromUri(imageUri),
-                        Aspect = Aspect.AspectFit,
-                        HeightRequest = 240,
-                        HorizontalOptions = LayoutOptions.Fill
-                    };
-                    photoStack.Children.Add(image);
-                    System.Diagnostics.Debug.WriteLine($"Created display URL for report {report.Id} photo.");
-                }
-                catch (Exception ex)
-                {
-                    System.Diagnostics.Debug.WriteLine($"Could not prepare report photo for report {report.Id}: {ex}");
-                    photoStack.Children.Add(new Label { Text = $"Photo unavailable: {ex.Message}", TextColor = Color.FromArgb("#B42318") });
-                }
-            }
-        }
+        System.Diagnostics.Debug.WriteLine($"Opening report {report.Id}: {report.PhotoUrls.Count} photo URL(s) found.");
+        var photoStack = ReportPhotoGallery.Create(report.PhotoUrls, Muted);
 
         var confirmButton = new Button { Text = "Confirm report", BackgroundColor = PanelBlue, TextColor = Ink, FontAttributes = FontAttributes.Bold };
         var closeButton = new Button { Text = "Close", BackgroundColor = Colors.Transparent, TextColor = Muted };
