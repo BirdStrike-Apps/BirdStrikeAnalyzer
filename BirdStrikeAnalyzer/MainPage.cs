@@ -16,7 +16,7 @@ public sealed class MainPage : ContentPage
     private readonly Label _todoCount = new() { FontSize = 13, TextColor = Muted };
     private readonly VerticalStackLayout _reportersTable = new() { Spacing = 0 };
     private readonly VerticalStackLayout _buildingsTable = new() { Spacing = 0 };
-    private readonly GraphicsView _monthlyChart;
+    private readonly Grid _reportOverlay = new() { IsVisible = false, BackgroundColor = Color.FromArgb("#99000000"), Padding = 18, ZIndex = 100 };
     private bool _loading;
 
     public MainPage(BusinessLogic businessLogic)
@@ -31,15 +31,24 @@ public sealed class MainPage : ContentPage
         header.Add(new Label { Text = "BirdStrike Analyzer", FontSize = 25, FontAttributes = FontAttributes.Bold, TextColor = Ink, VerticalOptions = LayoutOptions.Center });
         header.Add(new HorizontalStackLayout { Spacing = 10, VerticalOptions = LayoutOptions.Center, Children = { _connectionStatus, connect } }, 1);
 
-        _homeMap = new GeoapifyMapView { MinimumHeightRequest = 300, BackgroundColor = Colors.White };
+        _homeMap = new GeoapifyMapView { MinimumHeightRequest = 0, BackgroundColor = Colors.White, HorizontalOptions = LayoutOptions.Fill, VerticalOptions = LayoutOptions.Fill };
         var mapTap = new TapGestureRecognizer();
         mapTap.Tapped += async (_, _) => await Shell.Current.GoToAsync("//mapview");
         _homeMap.GestureRecognizers.Add(mapTap);
 
-        _monthlyChart = new GraphicsView { Drawable = new ReportsBarChartDrawable(Array.Empty<string>(), Array.Empty<MonthlySeries>()), HeightRequest = 210, BackgroundColor = Colors.White };
-        var leftColumn = new Grid { RowDefinitions = { new RowDefinition(GridLength.Star), new RowDefinition(GridLength.Auto) }, RowSpacing = 16 };
-        leftColumn.Add(Panel(Heading("Confirmed strikes by building"), _homeMap));
-        leftColumn.Add(Panel(Heading("Confirmed strikes per month"), _monthlyChart), 0, 1);
+        var mapPanelContent = new Grid { RowDefinitions = { new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Star) }, RowSpacing = 10, VerticalOptions = LayoutOptions.Fill };
+        mapPanelContent.Add(Heading("Confirmed strikes by building"));
+        mapPanelContent.Add(_homeMap, 0, 1);
+        var mapPanel = new Border
+        {
+            BackgroundColor = Colors.White,
+            Stroke = Colors.Transparent,
+            Padding = new Thickness(16),
+            VerticalOptions = LayoutOptions.Fill,
+            Content = mapPanelContent
+        };
+        var leftColumn = new Grid { RowDefinitions = { new RowDefinition(GridLength.Star) }, VerticalOptions = LayoutOptions.Fill };
+        leftColumn.Add(mapPanel);
 
         // Give the reporter directory more room while keeping its rows inside
         // the card independently scrollable.
@@ -67,25 +76,33 @@ public sealed class MainPage : ContentPage
         confirmedPanel.VerticalOptions = LayoutOptions.Start;
         var middleColumn = new VerticalStackLayout { Spacing = 16, Children = { reporterPanel, confirmedPanel } };
 
-        var todoContent = new Grid { RowSpacing = 10, RowDefinitions = { new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Star) } };
+        var todoContent = new Grid { RowSpacing = 10, RowDefinitions = { new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Star) }, VerticalOptions = LayoutOptions.Fill };
         todoContent.Add(new Label { Text = "To-Do", FontSize = 23, FontAttributes = FontAttributes.Bold, TextColor = Ink });
         todoContent.Add(new Label { Text = "Submissions awaiting confirmation", FontSize = 13, TextColor = Muted }, 0, 1);
         todoContent.Add(_todoCount, 0, 2);
         todoContent.Add(new ScrollView { VerticalOptions = LayoutOptions.Fill, Content = _todoList }, 0, 3);
+        var todoScroll = (ScrollView)todoContent.Children[3];
+        todoScroll.VerticalScrollBarVisibility = ScrollBarVisibility.Always;
+        todoScroll.VerticalOptions = LayoutOptions.Fill;
         var todoColumn = UiStyle.Card(todoContent);
+        todoColumn.VerticalOptions = LayoutOptions.Fill;
 
         var body = new Grid
         {
             ColumnDefinitions = { new ColumnDefinition(new GridLength(3, GridUnitType.Star)), new ColumnDefinition(new GridLength(300)), new ColumnDefinition(new GridLength(300)) },
+            RowDefinitions = { new RowDefinition(GridLength.Star) },
             ColumnSpacing = 16,
-            Padding = new Thickness(20)
+            Padding = new Thickness(20),
+            VerticalOptions = LayoutOptions.Fill
         };
         body.Add(leftColumn);
         body.Add(middleColumn, 1);
         body.Add(todoColumn, 2);
 
-        var pageGrid = new Grid { RowDefinitions = { new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Star) }, Children = { header } };
-        pageGrid.Add(new ScrollView { Content = body }, 0, 1);
+        var pageGrid = new Grid { RowDefinitions = { new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Star) }, Children = { header }, VerticalOptions = LayoutOptions.Fill };
+        pageGrid.Add(body, 0, 1);
+        pageGrid.Children.Add(_reportOverlay);
+        Grid.SetRowSpan(_reportOverlay, 2);
         Content = pageGrid;
         Appearing += async (_, _) => await LoadDashboardAsync();
     }
@@ -112,17 +129,12 @@ public sealed class MainPage : ContentPage
             var pendingTask = _businessLogic.GetPendingReportsAsync();
             var reportersTask = _businessLogic.GetReporterAssignmentsAsync();
             var buildingsTask = _businessLogic.GetBuildingConfirmationsLast30DaysAsync();
-            var monthlyTask = _businessLogic.GetMonthlyConfirmationsAsync();
             var mapTask = _businessLogic.GetBuildingHotspotsAsync();
-            await Task.WhenAll(pendingTask, reportersTask, buildingsTask, monthlyTask, mapTask);
+            await Task.WhenAll(pendingTask, reportersTask, buildingsTask, mapTask);
 
             RenderTodoList(await pendingTask);
             RenderReporters(await reportersTask);
             RenderBuildingCounts(await buildingsTask);
-            var monthly = await monthlyTask;
-            _monthlyChart.Drawable = new ReportsBarChartDrawable(monthly.Months,
-                new[] { new MonthlySeries("Confirmed strikes", "#5C8DB8", monthly.Counts.ToArray()) });
-            _monthlyChart.Invalidate();
             _homeMap.Show(await mapTask);
             _connectionStatus.Text = "Supabase data loaded.";
         }
@@ -190,36 +202,90 @@ public sealed class MainPage : ContentPage
 
         foreach (var report in reports)
         {
-            var confirmButton = new Button
-            {
-                Text = "Confirm bird strike",
-                FontSize = 13,
-                Padding = new Thickness(12, 7),
-                HorizontalOptions = LayoutOptions.Fill,
-                BackgroundColor = AccentBlue,
-                TextColor = Ink,
-                CornerRadius = 0
-            };
-            confirmButton.Clicked += async (_, _) => await ConfirmAsync(report.Id);
-
             var details = new VerticalStackLayout { Spacing = 5, Children =
             {
                 new Label { Text = report.Reporter, FontSize = 15, FontAttributes = FontAttributes.Bold, TextColor = Ink },
                 new Label { Text = report.ReportDateText, FontSize = 13, TextColor = Ink },
                 new Label { Text = report.ReportTimeText, FontSize = 13, TextColor = Ink },
                 new Label { Text = $"{report.Building} — {report.Door}", FontSize = 12, TextColor = Muted },
-                confirmButton
+                new Label { Text = "Select to review report", FontSize = 12, TextColor = AccentBlue }
             }};
-            _todoList.Children.Add(new Border
+            var card = new Border
             {
                 BackgroundColor = Colors.White,
                 Stroke = Color.FromArgb("#D5E2EF"),
-                StrokeThickness = 1,
                 StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 3 },
                 Padding = 12,
                 Content = details
-            });
+            };
+            var tap = new TapGestureRecognizer();
+            tap.Tapped += async (_, _) => await ShowReportPopupAsync(report);
+            card.GestureRecognizers.Add(tap);
+            _todoList.Children.Add(card);
         }
+    }
+
+    private async Task ShowReportPopupAsync(AnalyzerReport report)
+    {
+        System.Diagnostics.Debug.WriteLine($"Opening report {report.Id}: {report.PhotoUrls.Count} photo URL(s) found.");
+        var photoStack = ReportPhotoGallery.Create(report.PhotoUrls, Muted);
+
+        var confirmButton = new Button { Text = "Confirm report", BackgroundColor = PanelBlue, TextColor = Ink, FontAttributes = FontAttributes.Bold };
+        var closeButton = new Button { Text = "Close", BackgroundColor = Colors.Transparent, TextColor = Muted };
+        var popupCard = new Border
+        {
+            BackgroundColor = Colors.White,
+            Stroke = Color.FromArgb("#D5E2EF"),
+            StrokeThickness = 1,
+            Padding = 20,
+            VerticalOptions = LayoutOptions.Center,
+            HorizontalOptions = LayoutOptions.Center,
+            MaximumWidthRequest = 620,
+            Content = new VerticalStackLayout
+            {
+                Spacing = 12,
+                Children =
+                {
+                    new Label { Text = "Report awaiting confirmation", FontSize = 22, FontAttributes = FontAttributes.Bold, TextColor = Ink },
+                    new Label { Text = $"Reporter: {report.Reporter}", FontSize = 15, TextColor = Ink },
+                    new Label { Text = $"Date: {report.ReportedAt.ToLocalTime():MMM d, yyyy}", FontSize = 14 },
+                    new Label { Text = $"Time: {report.ReportedAt.ToLocalTime():h:mm tt}", FontSize = 14 },
+                    new Label { Text = $"Location: {report.Building} — {report.Door}", FontSize = 14 },
+                    new Label { Text = string.IsNullOrWhiteSpace(report.Notes) ? "Reporter notes: None" : $"Reporter notes: {report.Notes}", FontSize = 14 },
+                    new ScrollView { Content = photoStack, HeightRequest = 280 },
+                    confirmButton,
+                    closeButton
+                }
+            }
+        };
+
+        _reportOverlay.Children.Clear();
+        _reportOverlay.Children.Add(popupCard);
+        _reportOverlay.IsVisible = true;
+
+        closeButton.Clicked += (_, _) =>
+        {
+            _reportOverlay.IsVisible = false;
+            _reportOverlay.Children.Clear();
+        };
+        confirmButton.Clicked += async (_, _) =>
+        {
+            confirmButton.IsEnabled = false;
+            confirmButton.Text = "Confirming…";
+            try
+            {
+                await _businessLogic.ConfirmReportAsync(report.Id);
+                _reportOverlay.IsVisible = false;
+                _reportOverlay.Children.Clear();
+                await LoadDashboardAsync();
+            }
+            catch (Exception ex)
+            {
+                confirmButton.IsEnabled = true;
+                confirmButton.Text = "Confirm report";
+                await DisplayAlertAsync("Unable to confirm report", ex.Message, "OK");
+            }
+        };
     }
 
     private async Task ConfirmAsync(Guid submissionId)

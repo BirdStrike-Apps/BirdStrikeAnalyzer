@@ -100,6 +100,13 @@ public sealed class Database : IDatabase
         return response.Models;
     }
 
+    public async Task<IReadOnlyList<BirdStrikePhoto>> GetBirdStrikePhotosAsync(CancellationToken cancellationToken = default)
+    {
+        var client = await GetClientAsync(cancellationToken);
+        var response = await client.From<BirdStrikePhoto>().Get(cancellationToken);
+        return response.Models;
+    }
+
     public async Task<IReadOnlyList<Reporter>> GetReportersAsync(CancellationToken cancellationToken = default)
     {
         var client = await GetClientAsync(cancellationToken);
@@ -178,7 +185,7 @@ public sealed class Database : IDatabase
             ReporterId = reporterId,
             FirstName = firstName.Trim(),
             LastName = lastName.Trim(),
-            AssignedBuildings = null
+            AssignedBuildings = string.Empty
         };
         // Use the signed-in analyst session for the profile insert. This also works
         // when signup requires email confirmation and has no reporter session yet.

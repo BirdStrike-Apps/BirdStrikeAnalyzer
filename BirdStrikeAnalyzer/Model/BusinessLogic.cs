@@ -39,6 +39,17 @@ public sealed class BusinessLogic(IDatabase database)
         var confirmations = await database.GetBirdStrikeConfirmationsAsync(cancellationToken);
         var reporters = await database.GetReportersAsync(cancellationToken);
         var doors = await database.GetBuildingDoorsAsync(cancellationToken);
+        var photos = await database.GetBirdStrikePhotosAsync(cancellationToken);
+        System.Diagnostics.Debug.WriteLine($"Loaded {photos.Count} photo metadata row(s) from public.photos for {submissions.Count} submission(s).");
+        var photosBySubmission = photos
+            .Where(photo => photo.SubmissionId != Guid.Empty && !string.IsNullOrWhiteSpace(photo.PhotoUrl))
+            .GroupBy(photo => photo.SubmissionId)
+            .ToDictionary(
+                group => group.Key,
+                group => (IReadOnlyList<string>)group
+                    .Select(photo => photo.PhotoUrl.Trim())
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList());
         var confirmedIds = confirmations.Select(item => item.SubmissionId).ToHashSet();
         var reporterNames = reporters.ToDictionary(item => item.ReporterId, item =>
             string.IsNullOrWhiteSpace(item.FullName) ? "Unnamed reporter" : item.FullName);
@@ -59,6 +70,9 @@ public sealed class BusinessLogic(IDatabase database)
                 ReportDateText = submission.ReportDate?.ToString("MMM d, yyyy") ?? "Date not provided",
                 ReportTimeText = submission.ReportTime is { } time ? DateTime.Today.Add(time).ToString("h:mm tt") : "Time not provided",
                 Notes = submission.ReporterNotes ?? string.Empty,
+                PhotoUrls = photosBySubmission.TryGetValue(submission.SubmissionId, out var submissionPhotos)
+                    ? submissionPhotos
+                    : Array.Empty<string>(),
                 IsConfirmed = false
             };
         }).OrderByDescending(item => item.ReportedAt).ToList();
@@ -112,16 +126,6 @@ public sealed class BusinessLogic(IDatabase database)
             .OrderByDescending(item => item.Count).ThenBy(item => item.Building, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
-    public async Task<MonthlyConfirmationData> GetMonthlyConfirmationsAsync(CancellationToken cancellationToken = default)
-    {
-        var confirmations = await database.GetBirdStrikeConfirmationsAsync(cancellationToken);
-        var start = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1).AddMonths(-11);
-        var months = Enumerable.Range(0, 12).Select(i => start.AddMonths(i)).ToList();
-        var counts = confirmations.GroupBy(item => new DateTime(item.EntryDate.Year, item.EntryDate.Month, 1))
-            .ToDictionary(group => group.Key, group => group.Count());
-        return new MonthlyConfirmationData(months.Select(item => item.ToString("MMM yy")).ToList(),
-            months.Select(item => counts.GetValueOrDefault(item)).ToList());
-    }
 
     public Task ConfirmReportAsync(Guid reportId, CancellationToken cancellationToken = default) =>
         database.ConfirmBirdStrikeSubmissionAsync(reportId, cancellationToken);
@@ -134,12 +138,12 @@ public sealed class BusinessLogic(IDatabase database)
         var confirmedIds = confirmations.Select(item => item.SubmissionId).ToHashSet();
         var confirmedSubmissions = submissions.Where(item => confirmedIds.Contains(item.SubmissionId)).ToList();
         var counts = confirmedSubmissions.GroupBy(item => item.BuildingDoorId).ToDictionary(group => group.Key, group => group.Count());
-        var located = doors.Where(door => door.Latitude.HasValue && door.Longitude.HasValue && door.Latitude.Value is >= -90 and <= 90 && door.Longitude.Value is >= -180 and <= 180)
+        var located = doors.Where(door => door.Latitude is >= -90 and <= 90 && door.Longitude is >= -180 and <= 180)
             .GroupBy(door => door.BuildingName).Select(group => new
             {
                 Name = group.Key,
-                Latitude = group.Average(door => door.Latitude!.Value),
-                Longitude = group.Average(door => door.Longitude!.Value),
+                Latitude = group.Average(door => door.Latitude!),
+                Longitude = group.Average(door => door.Longitude!),
                 Count = group.Sum(door => counts.GetValueOrDefault(door.BuildingDoorId))
             }).ToList();
         if (located.Count == 0) return Array.Empty<BuildingReportCount>();
@@ -464,4 +468,3 @@ public sealed record ReporterBuildingAssignment(Guid ReporterId, string Reporter
     public string BuildingDisplay => Buildings.Count == 0 ? "Unassigned" : string.Join(", ", Buildings);
 }
 public sealed record BuildingConfirmationCount(string Building, int Count);
-public sealed record MonthlyConfirmationData(IReadOnlyList<string> Months, IReadOnlyList<int> Counts);

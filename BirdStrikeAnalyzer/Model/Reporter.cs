@@ -12,9 +12,9 @@ public sealed class Reporter : ObservableBaseModel
     public Guid ReporterId { get; set; }
 
     [Column("first_name")] public string FirstName { get; set; } = string.Empty;
-    [Column("last_name")] public string? LastName { get; set; }
+    [Column("last_name")] public string LastName { get; set; } = string.Empty;
     // Existing schema stores this as text; a JSON array in the text field holds multiple names.
-    [Column("assigned_building")] public string? AssignedBuildings { get; set; }
+    [Column("assigned_building")] public string AssignedBuildings { get; set; } = string.Empty;
 
     [System.Text.Json.Serialization.JsonIgnore]
     public string FullName => string.Join(" ", new[] { FirstName, LastName }.Where(value => !string.IsNullOrWhiteSpace(value))).Trim();

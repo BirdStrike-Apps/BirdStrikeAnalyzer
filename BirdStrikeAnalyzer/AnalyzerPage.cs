@@ -499,16 +499,7 @@ public sealed class AnalyzerPage : ContentPage
 
         foreach (var report in _pendingReports.ToList())
         {
-            var confirmButton = new Button
-            {
-                Text = "Confirm report",
-                FontSize = 13,
-                Padding = new Thickness(12, 7),
-                HorizontalOptions = LayoutOptions.End
-            };
-            confirmButton.Clicked += async (_, _) => await ConfirmAsync(report);
-
-            _todoList.Children.Add(UiStyle.Card(new VerticalStackLayout
+            var card = UiStyle.Card(new VerticalStackLayout
             {
                 Spacing = 6,
                 Children =
@@ -516,10 +507,85 @@ public sealed class AnalyzerPage : ContentPage
                     new Label { Text = $"{report.Building} — {report.Door}", FontSize = 15, FontAttributes = FontAttributes.Bold },
                     new Label { Text = report.Reporter, FontSize = 13 },
                     new Label { Text = report.ReportedAt.ToLocalTime().ToString("MMM d, yyyy  h:mm tt"), FontSize = 12, TextColor = Color.FromArgb("#64748B") },
-                    confirmButton
+                    new Label { Text = "Select to review report", FontSize = 12, TextColor = Color.FromArgb("#5C8DB8") }
                 }
-            }));
+            });
+            var tap = new TapGestureRecognizer();
+            tap.Tapped += async (_, _) => await ShowReportPopupAsync(report);
+            card.GestureRecognizers.Add(tap);
+            _todoList.Children.Add(card);
         }
+    }
+
+    private async Task ShowReportPopupAsync(AnalyzerReport report)
+    {
+        System.Diagnostics.Debug.WriteLine($"Opening report {report.Id}: {report.PhotoUrls.Count} photo URL(s) found.");
+        var photoStack = ReportPhotoGallery.Create(report.PhotoUrls, Color.FromArgb("#64748B"));
+
+        var confirmButton = new Button
+        {
+            Text = "Confirm report",
+            BackgroundColor = Color.FromArgb("#85B5DF"),
+            TextColor = Color.FromArgb("#101820"),
+            FontAttributes = FontAttributes.Bold
+        };
+        var closeButton = new Button { Text = "Close", BackgroundColor = Colors.Transparent, TextColor = Color.FromArgb("#475467") };
+        var popupPage = new ContentPage
+        {
+            BackgroundColor = Color.FromArgb("#66000000"),
+            Content = new Grid
+            {
+                Padding = new Thickness(18),
+                Children =
+                {
+                    new Border
+                    {
+                        BackgroundColor = Colors.White,
+                        Stroke = Color.FromArgb("#D5E2EF"),
+                        StrokeThickness = 1,
+                        Padding = 20,
+                        VerticalOptions = LayoutOptions.Center,
+                        HorizontalOptions = LayoutOptions.Center,
+                        MaximumWidthRequest = 620,
+                        Content = new VerticalStackLayout
+                        {
+                            Spacing = 12,
+                            Children =
+                            {
+                                new Label { Text = "Report awaiting confirmation", FontSize = 22, FontAttributes = FontAttributes.Bold, TextColor = Color.FromArgb("#101820") },
+                                new Label { Text = $"Reporter: {report.Reporter}", FontSize = 15, TextColor = Color.FromArgb("#101820") },
+                                new Label { Text = $"Date: {report.ReportedAt.ToLocalTime():MMM d, yyyy}", FontSize = 14 },
+                                new Label { Text = $"Time: {report.ReportedAt.ToLocalTime():h:mm tt}", FontSize = 14 },
+                                new Label { Text = $"Location: {report.Building} — {report.Door}", FontSize = 14 },
+                                new Label { Text = string.IsNullOrWhiteSpace(report.Notes) ? "Reporter notes: None" : $"Reporter notes: {report.Notes}", FontSize = 14 },
+                                new ScrollView { Content = photoStack, HeightRequest = 280 },
+                                confirmButton,
+                                closeButton
+                            }
+                        }
+                    }
+                }
+            }
+        };
+        closeButton.Clicked += async (_, _) => await Navigation.PopModalAsync();
+        confirmButton.Clicked += async (_, _) =>
+        {
+            confirmButton.IsEnabled = false;
+            confirmButton.Text = "Confirming…";
+            try
+            {
+                await _businessLogic.ConfirmReportAsync(report.Id);
+                await Navigation.PopModalAsync();
+                await LoadAsync();
+            }
+            catch (Exception ex)
+            {
+                confirmButton.IsEnabled = true;
+                confirmButton.Text = "Confirm report";
+                await DisplayAlertAsync("Unable to confirm report", ex.Message, "OK");
+            }
+        };
+        await Navigation.PushModalAsync(popupPage);
     }
 
     private async Task ConfirmAsync(AnalyzerReport report)
@@ -589,6 +655,7 @@ public sealed class AnalyzerReport
     public string ReportDateText { get; init; } = string.Empty;
     public string ReportTimeText { get; init; } = string.Empty;
     public string Notes { get; init; } = string.Empty;
+    public IReadOnlyList<string> PhotoUrls { get; init; } = Array.Empty<string>();
     public bool IsConfirmed { get; set; }
 }
 
