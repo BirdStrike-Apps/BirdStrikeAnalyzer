@@ -1,4 +1,6 @@
 using Microsoft.Maui.Graphics;
+using System.Globalization;
+using System.Text;
 using BirdStrikeAnalyzer.Model;
 
 namespace BirdStrikeAnalyzer;
@@ -11,8 +13,7 @@ public sealed class AnalyzerPage : ContentPage
     private readonly BusinessLogic _businessLogic;
     private readonly List<AnalyzerReport> _reports = new();
     private readonly List<AnalyzerReport> _pendingReports = new();
-    private readonly Picker _chartTypePicker = new() { Title = "Chart type", WidthRequest = 150 };
-    private readonly Picker _groupPicker = new() { Title = "Group by", WidthRequest = 170 };
+    private readonly Label _graphAxesLabel = new() { FontSize = 12, TextColor = Color.FromArgb("#475467"), VerticalOptions = LayoutOptions.Center };
     private readonly AnalyzerChartDrawable _chart = new();
     private readonly GraphicsView _chartView;
     private readonly Grid _tableGrid = new() { ColumnSpacing = 0, RowSpacing = 0 };
@@ -24,8 +25,8 @@ public sealed class AnalyzerPage : ContentPage
     {
         new("Reporter", report => report.Reporter, report => report.Reporter),
         new("Building", report => report.Building, report => report.Building),
-        new("Door", report => report.Door, report => report.Door),
-        new("Date", report => report.ReportedAt.ToLocalTime().ToString("yyyy-MM-dd"), report => report.ReportedAt.ToLocalTime().ToString("yyyyMMdd")),
+        new("Door", FormatDoor, FormatDoor),
+        new("Date", report => report.ReportedAt.ToLocalTime().ToString("MMM d, yyyy", CultureInfo.CurrentCulture), report => report.ReportedAt.ToLocalTime().ToString("yyyyMMdd"), report => report.ReportedAt.ToLocalTime().Date.ToOADate()),
         new("Time", report => report.ReportedAt.ToLocalTime().ToString("h:mm tt"), report => report.ReportedAt.ToLocalTime().ToString("HHmm")),
         new("Notes", report => report.Notes, report => report.Notes),
         new("Status", report => report.IsConfirmed ? "Confirmed" : "Needs review", report => report.IsConfirmed ? "1" : "0")
@@ -48,15 +49,19 @@ public sealed class AnalyzerPage : ContentPage
             BackgroundColor = Colors.White,
             HorizontalOptions = LayoutOptions.Fill
         };
-
-        foreach (var type in new[] { "Bar", "Line", "Scatter" })
-            _chartTypePicker.Items.Add(type);
-        foreach (var grouping in new[] { "Month", "Building", "Time of day" })
-            _groupPicker.Items.Add(grouping);
-        _chartTypePicker.SelectedIndex = 0;
-        _groupPicker.SelectedIndex = 0;
-        _chartTypePicker.SelectedIndexChanged += (_, _) => RenderChart();
-        _groupPicker.SelectedIndexChanged += (_, _) => RenderChart();
+        var pointer = new PointerGestureRecognizer();
+        pointer.PointerMoved += (_, args) =>
+        {
+            var position = args.GetPosition(_chartView);
+            _chart.HoverPosition = position is { } point ? new PointF((float)point.X, (float)point.Y) : null;
+            _chartView.Invalidate();
+        };
+        pointer.PointerExited += (_, _) =>
+        {
+            _chart.HoverPosition = null;
+            _chartView.Invalidate();
+        };
+        _chartView.GestureRecognizers.Add(pointer);
 
         _selectedColumns.AddRange(new[]
         {
@@ -159,21 +164,16 @@ public sealed class AnalyzerPage : ContentPage
 
     private View BuildGraphCard()
     {
-        var controls = new HorizontalStackLayout
+        var header = new Grid
         {
-            Spacing = 10,
+            ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) },
+            ColumnSpacing = 10,
             Children =
             {
-                new VerticalStackLayout
-                {
-                    Spacing = 3,
-                    Children = { new Label { Text = "Chart type", FontSize = 12, TextColor = Color.FromArgb("#64748B") }, _chartTypePicker }
-                },
-                new VerticalStackLayout
-                {
-                    Spacing = 3,
-                    Children = { new Label { Text = "Group by", FontSize = 12, TextColor = Color.FromArgb("#64748B") }, _groupPicker }
-                }
+                new Label { Text = "Graph", FontSize = 21, FontAttributes = FontAttributes.Bold, VerticalOptions = LayoutOptions.Center },
+                Place(new Label { Text = "Reports For Selected Category", FontSize = 12, TextColor = Color.FromArgb("#64748B"), VerticalOptions = LayoutOptions.Center }, 1, 0),
+                Place(_graphAxesLabel, 2, 0),
+                Place(new Button { Text = "Export PNG", FontSize = 12, Padding = new Thickness(12, 6), Command = new Command(async () => await ExportGraphPngAsync()) }, 3, 0)
             }
         };
 
@@ -183,14 +183,12 @@ public sealed class AnalyzerPage : ContentPage
             RowDefinitions =
             {
                 new RowDefinition { Height = GridLength.Auto },
-                new RowDefinition { Height = GridLength.Auto },
                 new RowDefinition { Height = GridLength.Star }
             },
             Children =
             {
-                new Label { Text = "Graphs", FontSize = 21, FontAttributes = FontAttributes.Bold },
-                Place(controls, 0, 1),
-                Place(_chartView, 0, 2)
+                header,
+                Place(_chartView, 0, 1)
             }
         });
     }
@@ -205,7 +203,23 @@ public sealed class AnalyzerPage : ContentPage
             HorizontalOptions = LayoutOptions.Start
         };
         addColumnButton.Clicked += async (_, _) => await AddColumnAsync();
+        var exportCsvButton = new Button
+        {
+            Text = "Export CSV",
+            FontSize = 12,
+            Padding = new Thickness(12, 6)
+        };
+        exportCsvButton.Clicked += async (_, _) => await ExportTableCsvAsync();
 
+        var tableHeader = new Grid
+        {
+            ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) },
+            Children =
+            {
+                new Label { Text = "Reports table", FontSize = 21, FontAttributes = FontAttributes.Bold, VerticalOptions = LayoutOptions.Center },
+                Place(new HorizontalStackLayout { Spacing = 8, Children = { exportCsvButton, addColumnButton } }, 1, 0)
+            }
+        };
         var tableScroll = new ScrollView
         {
             Orientation = ScrollOrientation.Both,
@@ -217,14 +231,12 @@ public sealed class AnalyzerPage : ContentPage
             RowDefinitions =
             {
                 new RowDefinition { Height = GridLength.Auto },
-                new RowDefinition { Height = GridLength.Auto },
                 new RowDefinition { Height = GridLength.Star }
             },
             Children =
             {
-                new Label { Text = "Reports table", FontSize = 21, FontAttributes = FontAttributes.Bold },
-                Place(addColumnButton, 0, 1),
-                Place(tableScroll, 0, 2)
+                tableHeader,
+                Place(tableScroll, 0, 1)
             }
         };
         return UiStyle.Card(content);
@@ -278,10 +290,10 @@ public sealed class AnalyzerPage : ContentPage
             return;
         }
 
-        _dataStatus.Text = "Loading Supabase reports…";
+            _dataStatus.Text = "Loading reports…";
         try
         {
-            var reports = await _businessLogic.GetPendingReportsAsync();
+            var reports = await _businessLogic.GetAnalyzerReportsAsync();
             _reports.Clear();
             _reports.AddRange(reports);
             _pendingReports.Clear();
@@ -289,7 +301,7 @@ public sealed class AnalyzerPage : ContentPage
             RenderTable();
             RenderChart();
             RenderTodoList();
-            _dataStatus.Text = $"{_reports.Count} report(s) loaded from Supabase";
+            _dataStatus.Text = $"{_reports.Count} report(s) loaded";
         }
         catch (Exception ex)
         {
@@ -298,8 +310,8 @@ public sealed class AnalyzerPage : ContentPage
             RenderTable();
             RenderChart();
             RenderTodoList();
-            _dataStatus.Text = "Supabase reports could not be loaded.";
-            await DisplayAlertAsync("Unable to load reports", ex.Message, "OK");
+            _dataStatus.Text = "Reports could not be loaded.";
+            await DisplayAlertAsync("Unable to load reports", $"Please try again in a moment. {ex}", "OK");
         }
     }
 
@@ -395,9 +407,10 @@ public sealed class AnalyzerPage : ContentPage
             {
                 Spacing = 5,
                 Padding = new Thickness(8),
-                BackgroundColor = Color.FromArgb("#DCEBFA"),
+                BackgroundColor = columnIndex == 0 ? Color.FromArgb("#C9DFF2") : Color.FromArgb("#DCEBFA"),
                 Children =
                 {
+                    new Label { Text = columnIndex == 0 ? "GRAPH CATEGORY" : "TABLE COLUMN", FontSize = 10, FontAttributes = FontAttributes.Bold, TextColor = columnIndex == 0 ? Color.FromArgb("#315F88") : Color.FromArgb("#5C8DB8") },
                     new HorizontalStackLayout { Spacing = 3, Children = { picker, removeButton } },
                     sortButton
                 }
@@ -410,6 +423,7 @@ public sealed class AnalyzerPage : ContentPage
         {
             _tableGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             _tableGrid.Children.Add(Place(new Label { Text = "No reports available.", Padding = new Thickness(10), TextColor = Color.FromArgb("#64748B") }, 0, 1));
+            RenderChart();
             return;
         }
 
@@ -423,9 +437,10 @@ public sealed class AnalyzerPage : ContentPage
                 var column = _selectedColumns[columnIndex].Column;
                 var cell = new Border
                 {
-                    Stroke = Color.FromArgb("#E1E7EF"),
-                    StrokeThickness = 1,
-                    BackgroundColor = rowIndex % 2 == 0 ? Colors.White : Color.FromArgb("#F8FAFD"),
+                    Stroke = columnIndex == 0 ? Color.FromArgb("#A9C9E5") : Color.FromArgb("#E1E7EF"),
+                    StrokeThickness = columnIndex == 0 ? 1.5 : 1,
+                    BackgroundColor = columnIndex == 0 ? Color.FromArgb(rowIndex % 2 == 0 ? "#F2F8FD" : "#EAF3FB")
+                        : rowIndex % 2 == 0 ? Colors.White : Color.FromArgb("#F8FAFD"),
                     Padding = new Thickness(10, 9),
                     Content = new Label
                     {
@@ -437,6 +452,7 @@ public sealed class AnalyzerPage : ContentPage
                 _tableGrid.Children.Add(Place(cell, columnIndex, row));
             }
         }
+        RenderChart();
     }
 
     private IEnumerable<AnalyzerReport> GetSortedReports()
@@ -450,41 +466,203 @@ public sealed class AnalyzerPage : ContentPage
 
     private void RenderChart()
     {
-        var (labels, values) = GetChartData();
-        _chart.ChartType = _chartTypePicker.SelectedItem?.ToString() ?? "Bar";
+        if (_selectedColumns.Count == 0)
+        {
+            _graphAxesLabel.Text = "Select a table column to count reports by it.";
+            _chart.ChartType = "Bar";
+            _chart.Labels = Array.Empty<string>();
+            _chart.Values = Array.Empty<double>();
+            _chart.XNumericValues = Array.Empty<double>();
+            _chart.SeriesLabels = Array.Empty<string>();
+            _chart.SeriesValues = Array.Empty<double>();
+            _chart.HoverDetails = Array.Empty<string[]>();
+            _chart.XAxisTitle = "X";
+            _chart.YAxisTitle = "Y";
+            _chartView.Invalidate();
+            return;
+        }
+
+        var xColumn = _selectedColumns[0].Column;
+        var labels = new List<string>();
+        var values = new List<double>();
+        var hoverDetails = new List<string[]>();
+        var grouped = _reports.GroupBy(report => GetGraphValue(xColumn, report), StringComparer.OrdinalIgnoreCase);
+        var orderedGroups = xColumn.Name switch
+        {
+            "Date" => grouped.OrderBy(group => group.Min(report => report.ReportedAt.ToLocalTime())),
+            "Time" => grouped.OrderBy(group => group.Min(report => report.ReportedAt.ToLocalTime().Hour)),
+            _ => grouped.OrderBy(group => group.Key, StringComparer.OrdinalIgnoreCase)
+        };
+        foreach (var group in orderedGroups)
+        {
+            labels.Add(group.Key);
+            var reports = group.ToList();
+            values.Add(reports.Count);
+            hoverDetails.Add(BuildHoverDetails(reports));
+        }
+
+        const string yAxisTitle = "Report Count";
+        _graphAxesLabel.Text = $"({xColumn.Name})";
+        _chart.ChartType = "Bar";
         _chart.Labels = labels;
         _chart.Values = values;
+        _chart.XNumericValues = Array.Empty<double>();
+        _chart.SeriesLabels = Array.Empty<string>();
+        _chart.SeriesValues = Array.Empty<double>();
+        _chart.HoverDetails = hoverDetails;
+        _chart.XAxisTitle = xColumn.Name;
+        _chart.YAxisTitle = yAxisTitle;
         _chartView.Invalidate();
     }
 
-    private (IReadOnlyList<string> Labels, IReadOnlyList<int> Values) GetChartData()
+    private string[] BuildHoverDetails(IReadOnlyList<AnalyzerReport> reports)
     {
-        var grouping = _groupPicker.SelectedItem?.ToString() ?? "Month";
-        if (grouping == "Building")
+        var details = _selectedColumns.Select(selection =>
         {
-            var groups = _reports.GroupBy(report => string.IsNullOrWhiteSpace(report.Building) ? "Unknown" : report.Building)
-                .OrderBy(group => group.Key).ToList();
-            return groups.Count == 0
-                ? (new[] { "No data" }, new[] { 0 })
-                : (groups.Select(group => group.Key).ToList(), groups.Select(group => group.Count()).ToList());
+            var values = reports
+                .Select(selection.Column.DisplayValue)
+                .Select(value => string.IsNullOrWhiteSpace(value) ? "(None)" : string.Join(' ', value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            var shownValues = values.Take(3).Select(value => value.Length > 42 ? value[..39] + "…" : value).ToList();
+            if (values.Count > 3)
+                shownValues.Add($"+{values.Count - 3} more");
+            return $"{selection.Column.Name}: {string.Join(", ", shownValues)}";
+        }).ToList();
+
+        details.Add($"Reports: {reports.Count}");
+        return details.ToArray();
+    }
+
+    private async Task ExportTableCsvAsync()
+    {
+        if (_selectedColumns.Count == 0)
+        {
+            await DisplayAlertAsync("Nothing to export", "Select at least one table column first.", "OK");
+            return;
         }
 
-        if (grouping == "Time of day")
+        var csv = new StringBuilder();
+        csv.AppendLine(string.Join(",", _selectedColumns.Select(selection => EscapeCsv(selection.Column.Name))));
+        foreach (var report in GetSortedReports())
+            csv.AppendLine(string.Join(",", _selectedColumns.Select(selection => EscapeCsv(selection.Column.DisplayValue(report)))));
+
+        try
         {
-            var labels = new[] { "12–6a", "6a–12p", "12–6p", "6p–12a" };
-            var values = new int[labels.Length];
-            foreach (var report in _reports)
-                values[report.ReportedAt.ToLocalTime().Hour / 6]++;
-            return (labels, values);
+            var utf8WithBom = new UTF8Encoding(encoderShouldEmitUTF8Identifier: true);
+            var csvBytes = utf8WithBom.GetPreamble().Concat(utf8WithBom.GetBytes(csv.ToString())).ToArray();
+            await SaveExportAsync(csvBytes, "BirdStrikeReports.csv", "CSV file", "text/csv");
+        }
+        catch (Exception)
+        {
+            await DisplayAlertAsync("Unable to export table", "Please try again in a moment.", "OK");
+        }
+    }
+
+    private async Task ExportGraphPngAsync()
+    {
+#if WINDOWS
+        try
+        {
+            if (_chartView.Handler?.PlatformView is not Microsoft.UI.Xaml.UIElement nativeChart)
+                throw new InvalidOperationException("The graph is not ready to export.");
+
+            var bitmap = new Microsoft.UI.Xaml.Media.Imaging.RenderTargetBitmap();
+            await bitmap.RenderAsync(nativeChart);
+            var pixelBuffer = await bitmap.GetPixelsAsync();
+            if (bitmap.PixelWidth == 0 || bitmap.PixelHeight == 0)
+                throw new InvalidOperationException("The graph has no visible content to export.");
+
+            using var stream = new Windows.Storage.Streams.InMemoryRandomAccessStream();
+            var encoder = await Windows.Graphics.Imaging.BitmapEncoder.CreateAsync(
+                Windows.Graphics.Imaging.BitmapEncoder.PngEncoderId, stream);
+            using var reader = Windows.Storage.Streams.DataReader.FromBuffer(pixelBuffer);
+            var pixels = new byte[checked((int)pixelBuffer.Length)];
+            reader.ReadBytes(pixels);
+            encoder.SetPixelData(
+                Windows.Graphics.Imaging.BitmapPixelFormat.Bgra8,
+                Windows.Graphics.Imaging.BitmapAlphaMode.Premultiplied,
+                (uint)bitmap.PixelWidth,
+                (uint)bitmap.PixelHeight,
+                96,
+                96,
+                pixels);
+            await encoder.FlushAsync();
+
+            stream.Seek(0);
+            using var pngReader = new Windows.Storage.Streams.DataReader(stream);
+            await pngReader.LoadAsync(checked((uint)stream.Size));
+            var png = new byte[checked((int)stream.Size)];
+            pngReader.ReadBytes(png);
+            await SaveExportAsync(png, "BirdStrikeGraph.png", "PNG image", "image/png");
+        }
+        catch (Exception)
+        {
+            await DisplayAlertAsync("Unable to export graph", "Please try again in a moment.", "OK");
+        }
+#else
+        await DisplayAlertAsync("Graph export unavailable", "PNG graph export is available in the Windows desktop app.", "OK");
+#endif
+    }
+
+    private async Task<bool> SaveExportAsync(byte[] contents, string fileName, string fileType, string contentType)
+    {
+        var extension = Path.GetExtension(fileName);
+        var uniqueFileName = $"{Path.GetFileNameWithoutExtension(fileName)}_{DateTime.Now:yyyyMMdd_HHmmss_fff}{extension}";
+#if WINDOWS
+        var window = Application.Current?.Windows.FirstOrDefault();
+        if (window?.Handler?.PlatformView is not Microsoft.UI.Xaml.Window nativeWindow)
+            throw new InvalidOperationException("The save window is unavailable.");
+
+        var picker = new Windows.Storage.Pickers.FileSavePicker
+        {
+            SuggestedFileName = Path.GetFileNameWithoutExtension(uniqueFileName)
+        };
+        picker.FileTypeChoices.Add(fileType, new List<string> { Path.GetExtension(fileName) });
+        WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(nativeWindow));
+        var file = await picker.PickSaveFileAsync();
+        if (file is null)
+            return false;
+
+        await Windows.Storage.FileIO.WriteBytesAsync(file, contents);
+        await DisplayAlertAsync("Export complete", $"Saved {file.Name}.", "OK");
+#else
+        var path = Path.Combine(FileSystem.CacheDirectory, uniqueFileName);
+        await File.WriteAllBytesAsync(path, contents);
+        await Share.Default.RequestAsync(new ShareFileRequest
+        {
+            Title = $"Export {uniqueFileName}",
+            File = new ShareFile(path, contentType)
+        });
+#endif
+        return true;
+    }
+
+    private static string EscapeCsv(string value) => $"\"{value.Replace("\"", "\"\"")}\"";
+
+    private static string FormatDoor(AnalyzerReport report)
+    {
+        var building = string.IsNullOrWhiteSpace(report.Building) ? "(No building)" : report.Building.Trim();
+        var door = string.IsNullOrWhiteSpace(report.Door) ? "(No door)" : report.Door.Trim();
+        return $"{building} — {door}";
+    }
+
+    private static string GetGraphValue(AnalyzerColumn column, AnalyzerReport report)
+    {
+        var localTime = report.ReportedAt.ToLocalTime();
+        if (column.Name == "Date")
+            return localTime.ToString("MMM d, yyyy", CultureInfo.CurrentCulture);
+
+        if (column.Name == "Time")
+        {
+            var startHour = localTime.Hour / 6 * 6;
+            var endHour = (startHour + 6) % 24;
+            var start = DateTime.Today.AddHours(startHour).ToString("h tt", CultureInfo.CurrentCulture);
+            var end = DateTime.Today.AddHours(endHour).ToString("h tt", CultureInfo.CurrentCulture);
+            return $"{start}–{end}";
         }
 
-        var months = Enumerable.Range(0, 8).Select(offset => DateTime.Today.AddMonths(offset - 7)).ToArray();
-        var monthCounts = months.Select(month => _reports.Count(report =>
-        {
-            var reported = report.ReportedAt.ToLocalTime();
-            return reported.Year == month.Year && reported.Month == month.Month;
-        })).ToArray();
-        return (months.Select(month => month.ToString("MMM")).ToArray(), monthCounts);
+        return column.DisplayValue(report);
     }
 
     private void RenderTodoList()
@@ -504,7 +682,7 @@ public sealed class AnalyzerPage : ContentPage
                 Spacing = 6,
                 Children =
                 {
-                    new Label { Text = $"{report.Building} — {report.Door}", FontSize = 15, FontAttributes = FontAttributes.Bold },
+                    new Label { Text = FormatDoor(report), FontSize = 15, FontAttributes = FontAttributes.Bold },
                     new Label { Text = report.Reporter, FontSize = 13 },
                     new Label { Text = report.ReportedAt.ToLocalTime().ToString("MMM d, yyyy  h:mm tt"), FontSize = 12, TextColor = Color.FromArgb("#64748B") },
                     new Label { Text = "Select to review report", FontSize = 12, TextColor = Color.FromArgb("#5C8DB8") }
@@ -556,7 +734,7 @@ public sealed class AnalyzerPage : ContentPage
                                 new Label { Text = $"Reporter: {report.Reporter}", FontSize = 15, TextColor = Color.FromArgb("#101820") },
                                 new Label { Text = $"Date: {report.ReportedAt.ToLocalTime():MMM d, yyyy}", FontSize = 14 },
                                 new Label { Text = $"Time: {report.ReportedAt.ToLocalTime():h:mm tt}", FontSize = 14 },
-                                new Label { Text = $"Location: {report.Building} — {report.Door}", FontSize = 14 },
+                                new Label { Text = $"Location: {FormatDoor(report)}", FontSize = 14 },
                                 new Label { Text = string.IsNullOrWhiteSpace(report.Notes) ? "Reporter notes: None" : $"Reporter notes: {report.Notes}", FontSize = 14 },
                                 new ScrollView { Content = photoStack, HeightRequest = 280 },
                                 confirmButton,
@@ -582,7 +760,7 @@ public sealed class AnalyzerPage : ContentPage
             {
                 confirmButton.IsEnabled = true;
                 confirmButton.Text = "Confirm report";
-                await DisplayAlertAsync("Unable to confirm report", ex.Message, "OK");
+                await DisplayAlertAsync("Unable to confirm report", $"Please try again in a moment. {ex}", "OK");
             }
         };
         await Navigation.PushModalAsync(popupPage);
@@ -601,7 +779,7 @@ public sealed class AnalyzerPage : ContentPage
         }
         catch (Exception ex)
         {
-            await DisplayAlertAsync("Unable to confirm report", ex.Message, "OK");
+            await DisplayAlertAsync("Unable to confirm report", $"Please try again in a moment. {ex}", "OK");
         }
     }
 
@@ -610,7 +788,7 @@ public sealed class AnalyzerPage : ContentPage
         public AnalyzerColumn Column { get; set; } = column;
     }
 
-    private sealed record AnalyzerColumn(string Name, Func<AnalyzerReport, string> DisplayValue, Func<AnalyzerReport, string> SortValue);
+    private sealed record AnalyzerColumn(string Name, Func<AnalyzerReport, string> DisplayValue, Func<AnalyzerReport, string> SortValue, Func<AnalyzerReport, double?>? NumericValue = null);
 }
 
 /// <summary>Adapter boundary for connecting this page to the app's business/database layers.</summary>
@@ -663,7 +841,14 @@ internal sealed class AnalyzerChartDrawable : IDrawable
 {
     public string ChartType { get; set; } = "Bar";
     public IReadOnlyList<string> Labels { get; set; } = Array.Empty<string>();
-    public IReadOnlyList<int> Values { get; set; } = Array.Empty<int>();
+    public IReadOnlyList<double> Values { get; set; } = Array.Empty<double>();
+    public IReadOnlyList<double> XNumericValues { get; set; } = Array.Empty<double>();
+    public IReadOnlyList<string> SeriesLabels { get; set; } = Array.Empty<string>();
+    public IReadOnlyList<double> SeriesValues { get; set; } = Array.Empty<double>();
+    public IReadOnlyList<string[]> HoverDetails { get; set; } = Array.Empty<string[]>();
+    public PointF? HoverPosition { get; set; }
+    public string XAxisTitle { get; set; } = "X";
+    public string YAxisTitle { get; set; } = "Y";
 
     public void Draw(ICanvas canvas, RectF dirtyRect)
     {
@@ -671,45 +856,132 @@ internal sealed class AnalyzerChartDrawable : IDrawable
         canvas.FillColor = Colors.White;
         canvas.FillRectangle(dirtyRect);
 
-        const float left = 38;
-        const float top = 18;
-        const float bottom = 42;
-        const float right = 18;
-        var plot = new RectF(left, top, Math.Max(1, dirtyRect.Width - left - right), Math.Max(1, dirtyRect.Height - top - bottom));
-        canvas.StrokeColor = Color.FromArgb("#D8DEE8");
-        canvas.StrokeSize = 1;
-        canvas.DrawLine(plot.Left, plot.Top, plot.Left, plot.Bottom);
-        canvas.DrawLine(plot.Left, plot.Bottom, plot.Right, plot.Bottom);
+        const float left = 52;
+        const float top = 50;
+        const float bottom = 58;
+        const float right = 16;
+        var plot = new RectF(left, top,
+            Math.Max(1, dirtyRect.Width - left - right),
+            Math.Max(1, dirtyRect.Height - top - bottom));
+
+        canvas.FontSize = 9;
+        canvas.FontColor = Color.FromArgb("#64748B");
+        canvas.DrawString(YAxisTitle, new RectF(4, 4, dirtyRect.Width - 8, 18), HorizontalAlignment.Left, VerticalAlignment.Center);
 
         if (Values.Count == 0 || Labels.Count == 0)
         {
-            canvas.FontColor = Color.FromArgb("#64748B");
-            canvas.DrawString("No chart data", plot, HorizontalAlignment.Center, VerticalAlignment.Center);
+            canvas.FontSize = 13;
+            canvas.DrawString("Select two table columns to plot X and Y data", plot,
+                HorizontalAlignment.Center, VerticalAlignment.Center);
             canvas.RestoreState();
             return;
         }
 
-        var maximum = Math.Max(1, Values.Max());
-        var slotWidth = plot.Width / Values.Count;
-        var points = new List<PointF>();
+        var groupedBars = ChartType == "Bar" && SeriesLabels.Count > 0 && SeriesValues.Count == Labels.Count * SeriesLabels.Count;
+        var plottedValues = groupedBars ? SeriesValues : Values;
+        var minimumY = Math.Min(0, plottedValues.Min());
+        var maximumY = Math.Max(1, plottedValues.Max());
+        var yRange = Math.Max(1e-9, maximumY - minimumY);
+        for (var tick = 0; tick <= 4; tick++)
+        {
+            var value = minimumY + yRange * tick / 4d;
+            var y = plot.Bottom - (float)(tick / 4d * plot.Height);
+            canvas.StrokeColor = Color.FromArgb("#E8EDF3");
+            canvas.StrokeSize = 1;
+            canvas.DrawLine(plot.Left, y, plot.Right, y);
+            canvas.FontSize = 9;
+            canvas.FontColor = Color.FromArgb("#64748B");
+            canvas.DrawString(value.ToString("0.##", CultureInfo.CurrentCulture),
+                new RectF(2, y - 8, left - 8, 16), HorizontalAlignment.Right, VerticalAlignment.Center);
+        }
+
+        canvas.StrokeColor = Color.FromArgb("#8793A3");
+        canvas.StrokeSize = 1;
+        canvas.DrawLine(plot.Left, plot.Top, plot.Left, plot.Bottom);
+        canvas.DrawLine(plot.Left, plot.Bottom, plot.Right, plot.Bottom);
+
+        string? hoverText = null;
+        PointF? hoverPoint = null;
+        if (groupedBars)
+        {
+            var palette = new[] { "#356FC0", "#15977B", "#E18A38", "#7C62B8", "#D45D78", "#148BA6" };
+            var legendX = left;
+            for (var series = 0; series < SeriesLabels.Count; series++)
+            {
+                var color = Color.FromArgb(palette[series % palette.Length]);
+                canvas.FillColor = color;
+                canvas.FillRectangle(legendX, 27, 8, 8);
+                canvas.FontSize = 9;
+                canvas.FontColor = Color.FromArgb("#475467");
+                var legendWidth = Math.Min(110, Math.Max(50, (plot.Width - 12) / Math.Min(SeriesLabels.Count, 5)));
+                var legendText = SeriesLabels[series];
+                var maxLegendChars = Math.Max(6, (int)(legendWidth / 5));
+                if (legendText.Length > maxLegendChars)
+                    legendText = legendText[..(maxLegendChars - 1)] + "…";
+                canvas.DrawString(legendText, new RectF(legendX + 11, 23, legendWidth, 16), HorizontalAlignment.Left, VerticalAlignment.Center);
+                legendX += legendWidth + 28;
+                if (legendX > plot.Right - 70)
+                    break;
+            }
+
+            var categorySlot = plot.Width / Math.Max(1, Labels.Count);
+            var barWidth = Math.Max(2, Math.Min(36, categorySlot / Math.Max(1, SeriesLabels.Count) * 0.72f));
+            for (var category = 0; category < Labels.Count; category++)
+            {
+                var center = plot.Left + categorySlot * (category + 0.5f);
+                for (var series = 0; series < SeriesLabels.Count; series++)
+                {
+                    var value = SeriesValues[category * SeriesLabels.Count + series];
+                    var height = (float)(value / yRange) * plot.Height;
+                    var x = center - categorySlot / 2 + categorySlot * series / SeriesLabels.Count + (categorySlot / SeriesLabels.Count - barWidth) / 2;
+                    canvas.FillColor = Color.FromArgb(palette[series % palette.Length]);
+                    canvas.FillRectangle(x, plot.Bottom - height, barWidth, Math.Max(1, height));
+                    if (value > 0 && HoverPosition is { } pointer && pointer.X >= x && pointer.X <= x + barWidth && pointer.Y >= plot.Bottom - height && pointer.Y <= plot.Bottom)
+                    {
+                        hoverText = $"{XAxisTitle}: {Labels[category]}\n{SeriesLabels[series]}: {value:0.##}";
+                        hoverPoint = pointer;
+                    }
+                }
+            }
+        }
+
+        var hasNumericX = XNumericValues.Count == Values.Count;
+        var minimumX = hasNumericX ? XNumericValues.Min() : 0;
+        var maximumX = hasNumericX ? XNumericValues.Max() : 0;
+        var xRange = maximumX - minimumX;
+        var slotWidth = plot.Width / Math.Max(1, Values.Count);
+        var points = new List<PointF>(Values.Count);
         for (var index = 0; index < Values.Count; index++)
         {
-            var x = plot.Left + slotWidth * (index + 0.5f);
-            var y = plot.Bottom - (Values[index] / (float)maximum) * (plot.Height - 24) - 8;
+            var x = hasNumericX
+                ? (xRange == 0 ? plot.Left + plot.Width / 2 : plot.Left + (float)((XNumericValues[index] - minimumX) / xRange) * plot.Width)
+                : plot.Left + slotWidth * (index + 0.5f);
+            var normalizedY = (Values[index] - minimumY) / yRange;
+            var y = plot.Bottom - (float)normalizedY * plot.Height;
             points.Add(new PointF(x, y));
         }
 
-        if (ChartType == "Bar")
+        if (ChartType == "Bar" && !groupedBars)
         {
-            for (var index = 0; index < Values.Count; index++)
+            for (var index = 0; index < points.Count; index++)
             {
-                var barWidth = Math.Min(38, slotWidth * 0.58f);
-                var height = Math.Max(2, plot.Bottom - points[index].Y);
-                canvas.FillColor = index % 2 == 0 ? Color.FromArgb("#5C8DB8") : Color.FromArgb("#85B5DF");
-                canvas.FillRectangle(points[index].X - barWidth / 2, points[index].Y, barWidth, height);
+                var barWidth = Math.Max(2, Math.Min(38, slotWidth * 0.62f));
+                var zeroY = plot.Bottom - (float)((0 - minimumY) / yRange) * plot.Height;
+                var barTop = Math.Min(points[index].Y, zeroY);
+                var barHeight = Math.Max(2, Math.Abs(zeroY - points[index].Y));
+                var barLeft = points[index].X - barWidth / 2;
+                canvas.FillColor = Color.FromArgb("#356FC0");
+                canvas.FillRectangle(barLeft, barTop, barWidth, barHeight);
+                if (HoverPosition is { } pointer && pointer.X >= barLeft && pointer.X <= barLeft + barWidth && pointer.Y >= barTop && pointer.Y <= barTop + barHeight)
+                {
+                    hoverText = index < HoverDetails.Count
+                        ? string.Join("\n", HoverDetails[index])
+                        : $"{XAxisTitle}: {Labels[index]}\n{YAxisTitle}: {Values[index]:0.##}";
+                    hoverPoint = pointer;
+                }
             }
         }
-        else
+        else if (!groupedBars)
         {
             if (ChartType == "Line" && points.Count > 1)
             {
@@ -721,15 +993,42 @@ internal sealed class AnalyzerChartDrawable : IDrawable
 
             canvas.FillColor = Color.FromArgb("#5C8DB8");
             foreach (var point in points)
-                canvas.FillCircle(point.X, point.Y, 10);
+                canvas.FillCircle(point.X, point.Y, ChartType == "Scatter" ? 4 : 3);
+        }
+
+        var labelStep = Math.Max(1, (int)Math.Ceiling(Labels.Count / 8d));
+        for (var index = 0; index < Labels.Count; index += labelStep)
+        {
+            var x = groupedBars
+                ? plot.Left + plot.Width / Math.Max(1, Labels.Count) * (index + 0.5f)
+                : points[index].X;
+            var labelSlotWidth = groupedBars ? plot.Width / Math.Max(1, Labels.Count) : slotWidth;
+            var labelWidth = Math.Max(34, Math.Min(110, labelSlotWidth * labelStep));
+            var rect = new RectF(x - labelWidth / 2, plot.Bottom + 5, labelWidth, 24);
+            canvas.FontColor = Color.FromArgb("#475467");
+            canvas.FontSize = 9;
+            canvas.DrawString(Labels[index], rect, HorizontalAlignment.Center, VerticalAlignment.Top);
         }
 
         canvas.FontColor = Color.FromArgb("#475467");
         canvas.FontSize = 10;
-        for (var index = 0; index < Labels.Count; index++)
+        canvas.DrawString(XAxisTitle, new RectF(left, dirtyRect.Height - 20, plot.Width, 16),
+            HorizontalAlignment.Center, VerticalAlignment.Center);
+        if (hoverText is not null && hoverPoint is { } pointerPosition)
         {
-            var labelRect = new RectF(plot.Left + slotWidth * index, plot.Bottom + 7, slotWidth, 24);
-            canvas.DrawString(Labels[index], labelRect, HorizontalAlignment.Center, VerticalAlignment.Top);
+            const float tooltipWidth = 280;
+            var tooltipLineCount = hoverText.Count(character => character == '\n') + 1;
+            var tooltipHeight = Math.Min(dirtyRect.Height - 8, Math.Max(48, tooltipLineCount * 17 + 12));
+            var tooltipX = Math.Clamp(pointerPosition.X + 12, 4, Math.Max(4, dirtyRect.Width - tooltipWidth - 4));
+            var tooltipY = Math.Clamp(pointerPosition.Y - tooltipHeight - 8, 4, Math.Max(4, dirtyRect.Height - tooltipHeight - 4));
+            canvas.FillColor = Colors.White;
+            canvas.FillRectangle(tooltipX, tooltipY, tooltipWidth, tooltipHeight);
+            canvas.StrokeColor = Color.FromArgb("#8A9AAF");
+            canvas.StrokeSize = 1;
+            canvas.DrawRectangle(tooltipX, tooltipY, tooltipWidth, tooltipHeight);
+            canvas.FontColor = Color.FromArgb("#172B3D");
+            canvas.FontSize = 10;
+            canvas.DrawString(hoverText, new RectF(tooltipX + 7, tooltipY + 5, tooltipWidth - 14, tooltipHeight - 10), HorizontalAlignment.Left, VerticalAlignment.Top);
         }
         canvas.RestoreState();
     }

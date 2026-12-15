@@ -78,6 +78,52 @@ public sealed class BusinessLogic(IDatabase database)
         }).OrderByDescending(item => item.ReportedAt).ToList();
     }
 
+    // Analyzer table and chart require both confirmed and unconfirmed submissions.
+    // Keep GetPendingReportsAsync unchanged because other pages use it for review queues.
+    public async Task<IReadOnlyList<AnalyzerReport>> GetAnalyzerReportsAsync(CancellationToken cancellationToken = default)
+    {
+        var submissions = await database.GetBirdStrikeSubmissionsAsync(cancellationToken);
+        var confirmations = await database.GetBirdStrikeConfirmationsAsync(cancellationToken);
+        var reporters = await database.GetReportersAsync(cancellationToken);
+        var doors = await database.GetBuildingDoorsAsync(cancellationToken);
+        var photos = await database.GetBirdStrikePhotosAsync(cancellationToken);
+        var photosBySubmission = photos
+            .Where(photo => photo.SubmissionId != Guid.Empty && !string.IsNullOrWhiteSpace(photo.PhotoUrl))
+            .GroupBy(photo => photo.SubmissionId)
+            .ToDictionary(
+                group => group.Key,
+                group => (IReadOnlyList<string>)group
+                    .Select(photo => photo.PhotoUrl.Trim())
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList());
+        var confirmedIds = confirmations.Select(item => item.SubmissionId).ToHashSet();
+        var reporterNames = reporters.ToDictionary(item => item.ReporterId, item =>
+            string.IsNullOrWhiteSpace(item.FullName) ? "Unnamed reporter" : item.FullName);
+        var doorsById = doors.ToDictionary(item => item.BuildingDoorId);
+
+        return submissions.Select(submission =>
+        {
+            doorsById.TryGetValue(submission.BuildingDoorId, out var door);
+            var reporter = submission.ReporterId is { } id && reporterNames.TryGetValue(id, out var name) ? name : "Unknown reporter";
+            var dateTime = (submission.ReportDate ?? DateTime.MinValue).Date + (submission.ReportTime ?? TimeSpan.Zero);
+            return new AnalyzerReport
+            {
+                Id = submission.SubmissionId,
+                Reporter = reporter,
+                Building = door?.BuildingName ?? "Unknown building",
+                Door = door is null ? "Unknown door" : $"Door {door.Door}",
+                ReportedAt = new DateTimeOffset(DateTime.SpecifyKind(dateTime, DateTimeKind.Local)),
+                ReportDateText = submission.ReportDate?.ToString("MMM d, yyyy") ?? "Date not provided",
+                ReportTimeText = submission.ReportTime is { } time ? DateTime.Today.Add(time).ToString("h:mm tt") : "Time not provided",
+                Notes = submission.ReporterNotes ?? string.Empty,
+                PhotoUrls = photosBySubmission.TryGetValue(submission.SubmissionId, out var submissionPhotos)
+                    ? submissionPhotos
+                    : Array.Empty<string>(),
+                IsConfirmed = confirmedIds.Contains(submission.SubmissionId)
+            };
+        }).OrderByDescending(item => item.ReportedAt).ToList();
+    }
+
     public async Task<IReadOnlyList<ReporterBuildingAssignment>> GetReporterAssignmentsAsync(CancellationToken cancellationToken = default)
     {
         var reporters = await database.GetReportersAsync(cancellationToken);
