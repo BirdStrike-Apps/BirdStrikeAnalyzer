@@ -1,6 +1,5 @@
 using BirdStrikeAnalyzer.Model;
 using System.Globalization;
-using Microsoft.Maui.Controls.Shapes;
 
 namespace BirdStrikeAnalyzer;
 
@@ -21,35 +20,35 @@ public class BuildingManagementPage : ContentPage
         ItemDisplayBinding = new Binding(nameof(BuildingDoors.Door))
     };
 
-    private static readonly Color Accent = Color.FromArgb("#88B5DC");
-    private static readonly Color Ink = Color.FromArgb("#1E293B");
+    private static readonly Color Accent = Color.FromArgb("#85B5DF");
+    private static readonly Color Ink = Color.FromArgb("#101820");
     private static readonly Color Muted = Color.FromArgb("#64748B");
-    private static readonly Color Danger = Color.FromArgb("#DC2626");
 
     private readonly Label _latitudeLabel = ValueLabel("—");
     private readonly Label _longitudeLabel = ValueLabel("—");
     private readonly Label _selectedBuildingLabel = ValueLabel("None");
     private readonly Label _doorCountLabel = ValueLabel("0");
     private readonly Label _buildingHint = new() { FontSize = 12, TextColor = Muted };
+    private readonly Label _doorBuildingContext = new() { FontSize = 13, TextColor = Muted };
     private readonly ActivityIndicator _loading = new() { Color = Ink, HeightRequest = 22 };
 
     private readonly Button _addBuildingButton =
-    CreateStyledButton("+ Add Building", primary: true);
+        CreateStyledButton("+ Add Building");
 
     private readonly Button _editBuildingButton =
-        CreateStyledButton("✎ Edit");
+        CreateStyledButton("Edit");
 
     private readonly Button _deleteBuildingButton =
-        CreateStyledButton("🗑 Delete", danger: true);
+        CreateStyledButton("Delete");
 
     private readonly Button _addDoorButton =
-        CreateStyledButton("+ Add Door", primary: true);
+        CreateStyledButton("+ Add Door");
 
     private readonly Button _editDoorButton =
-        CreateStyledButton("✎ Edit");
+        CreateStyledButton("Edit");
 
     private readonly Button _deleteDoorButton =
-        CreateStyledButton("🗑 Delete", danger: true);
+        CreateStyledButton("Delete");
 
     private string? SelectedBuilding =>
         _buildingPicker.SelectedItem as string;
@@ -62,6 +61,7 @@ public class BuildingManagementPage : ContentPage
         _businessLogic = businessLogic;
 
         Title = "Manage Buildings";
+        Background = Color.FromArgb("#85B5DF");
 
         // Building selection event.
         _buildingPicker.SelectedIndexChanged += async (sender, e) =>
@@ -97,81 +97,95 @@ public class BuildingManagementPage : ContentPage
         _deleteDoorButton.Clicked += async (sender, e) =>
             await ExecuteAsync(DeleteDoorAsync);
 
-        // Page-specific styling; the rest of the app is unchanged.
-        Background = new SolidColorBrush(Color.FromArgb("#F1F5F9"));
         StylePicker(_buildingPicker);
         StylePicker(_doorPicker);
 
         var summary = TwoColumns(
-            CreateCard(new VerticalStackLayout
+            SummaryTile("Selected building", _selectedBuildingLabel),
+            SummaryTile("Associated doors", _doorCountLabel));
+
+        var buildingSection = new VerticalStackLayout
+        {
+            Spacing = 12,
+            Children =
             {
-                Spacing = 6,
-                Children = { Caption("Selected building"), _selectedBuildingLabel }
-            }),
-            CreateCard(new VerticalStackLayout
+                SectionHeader("Building", _addBuildingButton),
+                Caption("Choose which building to manage."),
+                FieldLabel("Building"),
+                _buildingPicker,
+                _buildingHint,
+                ActionRow(_editBuildingButton, _deleteBuildingButton)
+            }
+        };
+
+        var coordinatePanel = new Border
+        {
+            BackgroundColor = Color.FromArgb("#EAF3FC"),
+            Stroke = Colors.Transparent,
+            StrokeThickness = 0,
+            Padding = new Thickness(14),
+            Content = new VerticalStackLayout
             {
-                Spacing = 6,
-                Children = { Caption("Associated doors"), _doorCountLabel }
-            }));
+                Spacing = 10,
+                Children =
+                {
+                    Heading("Door coordinates", 15),
+                    TwoColumns(
+                        new VerticalStackLayout { Spacing = 4, Children = { Caption("Latitude"), _latitudeLabel } },
+                        new VerticalStackLayout { Spacing = 4, Children = { Caption("Longitude"), _longitudeLabel } })
+                }
+            }
+        };
+
+        var doorSection = new VerticalStackLayout
+        {
+            Spacing = 12,
+            Children =
+            {
+                SectionHeader("Doors", _addDoorButton),
+                FieldLabel("Door"),
+                _doorPicker,
+                ActionRow(_editDoorButton, _deleteDoorButton),
+                coordinatePanel
+            }
+        };
+
+        var buildingToDoorConnector = new Border
+        {
+            BackgroundColor = Color.FromArgb("#EAF3FC"),
+            Stroke = Colors.Transparent,
+            StrokeThickness = 0,
+            Padding = new Thickness(12, 9),
+            Content = _doorBuildingContext
+        };
+
+        var managementCard = CreateCard(new VerticalStackLayout
+        {
+            Spacing = 16,
+            Children =
+            {
+                summary,
+                UiStyle.Divider(),
+                buildingSection,
+                buildingToDoorConnector,
+                doorSection
+            }
+        });
 
         Content = new ScrollView
         {
             Content = new VerticalStackLayout
             {
-                MaximumWidthRequest = 860,
+                MaximumWidthRequest = 960,
                 HorizontalOptions = LayoutOptions.Center,
                 Padding = new Thickness(20),
                 Spacing = 16,
                 Children =
                 {
-                    Heading("Manage Buildings", 28),
+                    Heading("Manage Buildings", 30),
                     Caption("Manage campus buildings and their entrances."),
-                    summary,
-                    CreateCard(new VerticalStackLayout
-                    {
-                        Spacing = 12,
-                        Children =
-                        {
-                            SectionHeader("Buildings", _addBuildingButton),
-                            UiStyle.Divider(),
-                            FieldLabel("Building"),
-                            _buildingPicker,
-                            _buildingHint,
-                            ActionRow(_editBuildingButton, _deleteBuildingButton)
-                        }
-                    }),
-                    CreateCard(new VerticalStackLayout
-                    {
-                        Spacing = 12,
-                        Children =
-                        {
-                            SectionHeader("Doors", _addDoorButton),
-                            UiStyle.Divider(),
-                            FieldLabel("Door"),
-                            _doorPicker,
-                            ActionRow(_editDoorButton, _deleteDoorButton),
-                            new Border
-                            {
-                                BackgroundColor = Color.FromArgb("#F1F5F9"),
-                                StrokeThickness = 0,
-                                StrokeShape = new RoundRectangle { CornerRadius = 10 },
-                                Padding = new Thickness(14),
-                                Content = new VerticalStackLayout
-                                {
-                                    Spacing = 12,
-                                    Children =
-                                    {
-                                        Heading("Door coordinates", 15),
-                                        TwoColumns(
-                                            new VerticalStackLayout { Spacing = 4, Children = { Caption("Latitude"), _latitudeLabel } },
-                                            new VerticalStackLayout { Spacing = 4, Children = { Caption("Longitude"), _longitudeLabel } })
-                                    }
-                                }
-                            }
-                        }
-                    }),
+                    managementCard,
                     _loading,
-                    new Label { Text = "BirdStrike Analyzer · Management", FontSize = 12, TextColor = Muted, HorizontalTextAlignment = TextAlignment.Center }
                 }
             }
         };
@@ -179,7 +193,7 @@ public class BuildingManagementPage : ContentPage
         SizeChanged += (_, _) =>
         {
             if (Width > 0 && Content is ScrollView scroll && scroll.Content is VerticalStackLayout layout)
-                layout.WidthRequest = Math.Min(Width, 860);
+                layout.WidthRequest = Math.Min(Width, 960);
         };
 
         UpdateButtons();
@@ -211,49 +225,27 @@ public class BuildingManagementPage : ContentPage
     private static Label FieldLabel(string text) => Heading(text, 14);
     private static Label ValueLabel(string text) => Heading(text, 17);
 
-    private static Border CreateCard(View content) => new()
-    {
-        BackgroundColor = Colors.White,
-        Stroke = new SolidColorBrush(Color.FromArgb("#E2E8F0")),
-        StrokeThickness = 1,
-        StrokeShape = new RoundRectangle { CornerRadius = 14 },
-        Padding = new Thickness(16),
-        Content = content
-    };
+    private static Border CreateCard(View content) => UiStyle.Card(content);
 
     private static void StylePicker(Picker picker)
     {
         picker.FontSize = 15;
         picker.TextColor = Ink;
         picker.TitleColor = Muted;
-        picker.BackgroundColor = Colors.White;
+        picker.BackgroundColor = Color.FromArgb("#F8FAFD");
         picker.MinimumHeightRequest = 44;
     }
 
-    private static Button CreateStyledButton(
-    string text,
-    bool primary = false,
-    bool danger = false) => new()
+    private static Button CreateStyledButton(string text) => new()
     {
         Text = text,
-        FontSize = 13,
-        FontAttributes = FontAttributes.Bold,
-        CornerRadius = 8,
+        FontSize = 14,
+        FontAttributes = FontAttributes.None,
+        CornerRadius = 0,
         MinimumHeightRequest = 40,
-        Padding = new Thickness(12, 6),
-
-        BackgroundColor = danger
-        ? Color.FromArgb("#FEE2E2")   // Light red
-        : primary
-            ? Color.FromArgb("#DCFCE7") // Light green
-            : Color.FromArgb("#DBEAFE"), // Light blue
-
-        TextColor = danger
-        ? Color.FromArgb("#B91C1C")   // Dark red
-        : primary
-            ? Color.FromArgb("#166534") // Dark green
-            : Color.FromArgb("#1D4ED8"), // Dark blue
-
+        Padding = new Thickness(14, 8),
+        BackgroundColor = Accent,
+        TextColor = Ink,
         BorderWidth = 0
     };
 
@@ -272,6 +264,19 @@ public class BuildingManagementPage : ContentPage
         grid.Add(right, 1, 0);
         return grid;
     }
+
+    private static Border SummaryTile(string title, Label value) => new()
+    {
+        BackgroundColor = Color.FromArgb("#EAF3FC"),
+        Stroke = Colors.Transparent,
+        StrokeThickness = 0,
+        Padding = new Thickness(12, 10),
+        Content = new VerticalStackLayout
+        {
+            Spacing = 4,
+            Children = { Caption(title), value }
+        }
+    };
 
     private static Grid SectionHeader(string title, Button addButton)
     {
@@ -371,6 +376,9 @@ public class BuildingManagementPage : ContentPage
 
         _selectedBuildingLabel.Text = SelectedBuilding ?? "None selected";
         _doorCountLabel.Text = (_doorPicker.ItemsSource?.Count ?? 0).ToString();
+        _doorBuildingContext.Text = hasBuilding
+            ? $"↓   Doors below are for {SelectedBuilding}"
+            : "↓   Select a building above to load its doors";
         _buildingHint.Text = hasBuilding ? "Manage selected building" : "Select a building to continue";
         _loading.IsRunning = _isBusy;
         _loading.IsVisible = _isBusy;
